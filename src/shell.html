@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SQL learning course</title>
-<meta name="claude:search" content="A visual, step-by-step SQL course: each step shows the database tables, the query result and a mock help desk web page side by side, so you watch a query pick rows, return a result and fill the page. 44 lessons in 7 chapters from SELECT to window functions, writes and interview questions, each ending with a checked practice query on a real in-browser SQLite database. Includes a lesson search, a playground and a cheat sheet.">
+<meta name="claude:search" content="A visual, step-by-step SQL course: each step shows the database tables, the query result and a mock help desk web page side by side, so you watch a query pick rows, return a result and fill the page. 44 lessons in 7 chapters from SELECT to window functions, writes and interview questions, each ending with a checked practice query in the browser. The SQL is Microsoft SQL Server (T-SQL) throughout. Includes a lesson search, a playground and a cheat sheet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -27,6 +27,7 @@ a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 h1,h2,h3{line-height:1.15;margin:0 0 .4em}
 p{margin:0 0 .8em}
 code{font-family:var(--mono);font-size:.86em;background:var(--sub2);padding:.1em .35em;border-radius:5px;overflow-wrap:anywhere}
+pre code{font:inherit;background:none;padding:0;border-radius:0}
 pre,.scroll{overflow-x:auto}
 button,select,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -225,6 +226,7 @@ tr.tr td:first-child{box-shadow:inset 3px 0 0 var(--acc)!important}
 .page{grid-column:2/4;overflow-y:auto;background:var(--bg)}
 .wrap{max-width:1100px;margin:0 auto;padding:32px max(16px,3vw) 64px}
 .lede{font-size:17px;color:var(--mut);max-width:44em}
+.eng{font-size:13.5px;color:var(--mut);margin:-4px 0 14px}
 .pg{display:grid;grid-template-columns:220px minmax(0,1fr);gap:22px;align-items:start}
 .sch{border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
 .sch details{border-bottom:1px solid var(--line)}.sch details:last-child{border:0}
@@ -234,7 +236,7 @@ tr.tr td:first-child{box-shadow:inset 3px 0 0 var(--acc)!important}
 .cs{columns:2 300px;column-gap:20px}
 .code{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 16px;background:var(--sub);break-inside:avoid}
 .code .cap{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 14px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
-.code pre{margin:0;padding:12px 14px;font:13px/1.6 var(--mono)}
+.code pre{margin:0;padding:12px 14px;font:12px/1.65 var(--mono);overflow-x:auto}
 .res2{margin-top:12px}.res2 .tw{border:1px solid var(--line);border-radius:8px;max-height:460px}
 .meta{font-size:13px;color:var(--mut);margin:8px 0}
 dialog{border:1px solid var(--line);border-radius:14px;padding:0;width:min(560px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
