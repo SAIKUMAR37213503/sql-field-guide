@@ -2,3 +2,4 @@
 node_modules/
 .vercel/
 v1.html
+deploy/
