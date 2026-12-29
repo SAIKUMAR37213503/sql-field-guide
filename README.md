@@ -1,9 +1,26 @@
 # SQL Field Guide
 
-A visual SQL course: 44 step-by-step lessons, a playground, a visual cheat sheet and 118 checked practice questions, all in Microsoft SQL Server syntax (T-SQL).
+A visual SQL Server (T-SQL) course, from the first `SELECT` to stored procedures, triggers and indexes.
 
-The page runs entirely in the browser. `src/tsql.js` parses the learner's T-SQL, applies SQL Server's rules and error messages, and runs it on an in-memory engine ([sql.js](https://github.com/sql-js/sql.js)). It is a practice engine, not a real SQL Server: stored procedures, MERGE, loops and other server features are not available.
+- **Learn:** 90 step-by-step lessons in 16 chapters (Beginner, Intermediate, Advanced, Expert). Every step shows the tables, the query and the result together.
+- **Playground:** a SQL Server style console with an object explorer, messages, a run log, query plans and 30 examples.
+- **Cheat sheet:** 42 topics, each as a picture with its syntax.
+- **Practice:** 143 questions by topic plus the top 50 interview questions. The learner's code runs and the result is checked.
 
-- `src/` holds the lessons, questions, styles and app code.
-- `python3 build.py` builds everything into the single page `index.html`.
-- Hosting needs no build step: serve `index.html` as a static file.
+## How it works
+
+The page is one HTML file and runs entirely in the browser. `src/tsql.js` is a small T-SQL interpreter: it parses the
+script, applies SQL Server's rules and error messages, and runs it on an in-memory database
+([sql.js](https://github.com/sql-js/sql.js)). Procedures, functions, triggers, `MERGE`, `APPLY`, `TRY … CATCH`, cursors,
+dynamic SQL, temp tables and `ALTER TABLE` all run.
+
+It is a practice engine, not a real SQL Server. It has one user, so permissions, locks and isolation levels are
+explained but not enforced, and backups, schemas and server administration are not available.
+
+## Build
+
+```bash
+python3 build.py
+```
+
+This joins the files in `src/` into `index.html`.

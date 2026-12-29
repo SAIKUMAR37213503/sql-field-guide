@@ -1,7 +1,7 @@
 {
 /* ---------- helpers ---------- */
 /* one clause per line; long subqueries and CTEs are indented */
-function fmtSql(q0){const K=/ (FROM|(?:LEFT |RIGHT |FULL |INNER |CROSS )?JOIN|WHERE|GROUP BY|HAVING|ORDER BY|OFFSET|UNION ALL|UNION|INTERSECT|EXCEPT) |; (?=\w)/y;
+function fmtSql(q0){if(/\n/.test(q0))return q0;const K=/ (FROM|(?:LEFT |RIGHT |FULL |INNER |CROSS )?JOIN|WHERE|GROUP BY|HAVING|ORDER BY|OFFSET|UNION ALL|UNION|INTERSECT|EXCEPT) |; (?=\w)/y;
  const str=(q,i)=>{let j=i+1;while(j<q.length&&(q[j]!=="'"||q[j+1]==="'"))j+=q[j]==="'"?2:1;return j+1},close=(q,i)=>{for(let d=0,j=i;j<q.length;j++){if(q[j]==="'")j=str(q,j)-1;else if(q[j]==='(')d++;else if(q[j]===')'&&!--d)return j}return q.length-1};
  const wide=(c,ind)=>{if(!/^SELECT /.test(c)||c.length<92||c.includes('\n'))return c;let o='';for(let i=0;i<c.length;){if(c[i]==="'"){const j=str(c,i);o+=c.slice(i,j);i=j}else if(c[i]==='('){const j=close(c,i)+1;o+=c.slice(i,j);i=j}else if(c[i]===','&&c[i+1]===' '){o+=',\n'+ind+'  ';i+=2}else o+=c[i++]}return o};
  const f=(q,ind)=>{const out=[];let cur='';for(let i=0;i<q.length;){
@@ -24,21 +24,33 @@ let SQL=null,PDB=null;
 let SEEDED=null;/* seed once, then open copies of the finished file */
 const fresh=()=>{if(!SEEDED){const d=new SQL.Database();TSQL.run(SEED,d);SEEDED=d.export();d.close()}const d=new SQL.Database(SEEDED);d.exec('PRAGMA foreign_keys=ON');return d};
 /* the learner writes T-SQL; TSQL checks it by SQL Server's rules and runs it on the in-browser engine */
-function exec(sql,db){const own=!db;db=db||fresh();try{return TSQL.run(sql,db)}catch(e){return{err:e.message}}finally{if(own)db.close()}}
+function exec(sql,db){const own=!db;db=db||fresh();try{return TSQL.run(sql,db)}catch(e){return{changes:0,...(e.partial||{sets:[],msgs:[]}),err:e.message}}finally{if(own)db.close()}}
 const last=r=>r.sets&&r.sets.length?r.sets[r.sets.length-1]:null;
-const KW=new Set('select from where and or not in is null like between order by asc desc top percent ties offset fetch next only group having join inner left right full outer cross on as distinct case when then else end union all intersect except with insert into values update set delete create table view primary key foreign references unique check default identity drop alter add column index constraint if exists over partition within rows range unbounded preceding following current row begin commit rollback transaction tran declare truncate pivot for go int bigint bit decimal numeric float varchar nvarchar char date datetime2 print'.split(' '));
-function hl(s){return s.replace(/(--[^\n]*)|('(?:[^']|'')*'?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)(\s*\()?|([^A-Za-z0-9_'-]+|-)/g,(m,cm,st,nu,w,par)=>{
+const KW=new Set('select from where and or not any all some in is null like between order by asc desc top percent ties offset fetch next only group having join inner left right full outer cross on as distinct case when then else end union all intersect except with insert into values update set delete create table view primary key foreign references unique check default identity drop alter add column index constraint if exists over partition within rows range unbounded preceding following current row begin commit rollback transaction tran declare truncate pivot unpivot for go apply merge using matched target source output if while break continue return try catch throw raiserror exec execute procedure proc function trigger after instead of returns returning declare set nocount xact_abort cursor open close fetch deallocate next fast_forward local rollup cube grouping sets recursive option maxrecursion include clustered nonclustered save level isolation snapshot committed uncommitted repeatable serializable read grant deny revoke role to member user schema persisted sequence json path openjson root sysname money time int bigint bit decimal numeric float varchar nvarchar char date datetime2 print'.split(' '));
+function hl(s){return s.replace(/(--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^']|'')*'?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)(\s*\()?|([@#]{1,2}\w+)|([^A-Za-z0-9_'@#\/-]+|[-\/])/g,(m,cm,st,nu,w,par,va)=>{
+ if(va)return`<span class="va">${esc(va)}</span>`;
  if(cm)return`<span class="cm">${esc(cm)}</span>`;if(st)return`<span class="st2">${esc(st)}</span>`;if(nu)return`<span class="nu">${nu}</span>`;
  if(w){const k=KW.has(w.toLowerCase());if(par&&!k&&!ALLT.includes(w))return`<span class="fn">${esc(w)}</span>${esc(par)}`;return(k?`<span class="kw">${esc(w)}</span>`:esc(w))+(par?esc(par):'')}return esc(m)})}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
 const ALLT=['customers','agents','tickets','ticket_work','csat','support_hubs','feedback'];
-const strip=q=>q.replace(/'(?:[^']|'')*'/g,"''").replace(/--[^\n]*/g,'');
+const strip=q=>q.replace(/'(?:[^']|'')*'/g,"''").replace(/--[^\n]*/g,'').replace(/\/\*[\s\S]*?\*\//g,'');
 function tablesIn(q){const s=strip(q).replace(/\bAS\s+\w+/gi,'');return ALLT.filter(t=>new RegExp('\\b'+t+'\\b','i').test(s))}
+/* tables and views a script touches, also through the procedures and functions it calls */
+function touched(db,q){const wr=/\b(insert|update|delete|merge|exec(ute)?)\b/i.test(strip(q||''))&&!/\bcreate\s+(or\s+alter\s+)?(proc|trigger|function|view)/i.test(q||'');const c=TSQL.catalog(db),out=[],seen=new Set();(function go(t){for(const x of strip(t).toLowerCase().match(/[#@]?[a-z_]\w*/g)||[]){if(seen.has(x)||x[0]==='@')continue;const o=c.get(x),m=c.objs.get(x);if(o){seen.add(x);out.push(o.n);if(wr)for(const g of c.objs.values())if(g.k==='TR'&&!g.off&&g.on.toLowerCase()===x)go(g.def)}else if(m){seen.add(x);go(m.def)}}})(q||'');return out}
 function tip(m){
- if(/works in SQL Server itself/.test(m))return'';
+ if(/works in SQL Server itself|isn’t supported here/.test(m))return'';
+ if(/must be the first statement/.test(m))return'Put <code>GO</code> on its own line before it. GO starts a new batch.';
+ if(/Could not find stored procedure/.test(m))return'Create it first, and check the spelling. The word must be <code>EXEC</code> followed by the procedure’s name.';
+ if(/expects parameter/.test(m))return'Give a value for it: <code>EXEC name @parameter = value;</code>';
+ if(/Must declare the scalar variable/.test(m))return'Declare it first: <code>DECLARE @name INT;</code> Variables end at <code>GO</code>.';
+ if(/Must declare the table variable/.test(m))return'A table variable lives in one batch. Declare it after the last <code>GO</code>.';
+ if(/MERGE statement must be terminated/.test(m))return'Put <code>;</code> at the very end of the MERGE.';
+ if(/user-defined function or aggregate/.test(m))return'Create the function first, and call it with its schema: <code>dbo.fn_name(…)</code>.';
+ if(/already an object named/.test(m))return'It exists from an earlier run. Use <code>CREATE OR ALTER</code> for views, procedures and functions, or <code>DROP TABLE IF EXISTS</code> for tables. <b>Reset database</b> also clears it.';
+ if(/COMMIT|ROLLBACK/.test(m)&&/no corresponding/.test(m))return'Every COMMIT or ROLLBACK needs a BEGIN TRANSACTION before it.';
  if(/\bGO\b/.test(m)||/Invalid column name/.test(m)&&/\balter\s+table\b[\s\S]*\badd\b/i.test(tip.q||''))return'SQL Server checks a whole batch before it runs it. Put <code>GO</code> on its own line after ALTER TABLE, then use the new column.';
  if(/Invalid column name/.test(m))return'Check the spelling of the column and which table it belongs to. Text values need single quotes. An alias from SELECT works only in ORDER BY.';
- if(/Invalid object name/.test(m))return'The tables are customers, agents, tickets, ticket_work, csat and support_hubs.';
+ if(/Invalid object name/.test(m))return/'#/.test(m)?'A #temp table must be created first. One made inside a procedure disappears when the procedure ends.':'The tables are customers, agents, tickets, ticket_work, csat and support_hubs, plus any you created.';
  if(/Ambiguous column/.test(m))return'More than one table has this column. Put the table alias in front, like <code>t.id</code>.';
  if(/could not be bound/.test(m))return'The part before the dot must be a table or alias from FROM. Once a table has an alias, use the alias.';
  if(/may not appear in the WHERE/.test(m))return'WHERE runs before grouping, so it can’t see COUNT, SUM or AVG. Use HAVING.';
@@ -67,13 +79,13 @@ const IVL=IV.map(v=>({id:v.id,c:v.id==='self-join-pairs'?1:6,t:v.t,lv:v.lv,app:{
  steps:[{t:'The question',k:'idea',ph:'idle',p:`<p><b>${v.s}</b></p>${v.b}<pre class="snip">${hl(v.x)}</pre>`},...v.v.steps.map(s=>({t:s.l,q:fmtSql(s.q)})),{t:'A related pattern',q:v.e,p:'<p>A variation on the same idea. Edit it and press Run to explore.</p>'}],
  task:v.task,st:v.st,sol:v.sol,h:v.h,ord:v.ord}));
 const selfJ=IVL.find(l=>l.id==='self-join-pairs');selfJ.t='Self joins';selfJ.app=LISTC;
-const L=[...LS.slice(0,LS.findIndex(l=>l.id==='exists')),selfJ,...LS.slice(LS.findIndex(l=>l.id==='exists')),...IVL.filter(l=>l!==selfJ)];
+const ALLL=[...LS,...LS2,...IVL],L=[];PATH.forEach((p,i)=>(p.l==='*'?IVL.filter(l=>l!==selfJ).map(l=>l.id):p.l.split(' ')).forEach(id=>{const l=ALLL.find(x=>x.id===id);l.c=i;L.push(l)}));const CH=PATH.map(p=>p.t);
 L.forEach(l=>l.steps.push({t:'Your turn',k:'practice',ph:'idle',p:''}));
 
 /* ---------- state ---------- */
 let les=null,si=0,custom=null,anim=true,timer=null,view='learn';
 const Z={s:1,x:0,y:0};
-function locate(){const h=decodeURIComponent(location.hash.slice(1));if(h==='playground')return{view:h};
+function locate(){const h=decodeURIComponent(location.hash.slice(1));if(!h||h==='home')return{view:'home'};if(/^playground(\/|$)/.test(h))return{view:'playground',a:h.split('/')[1]||''};
  if(/^cheatsheet(\/|$)/.test(h))return{view:'cheatsheet',a:h.split('/')[1]||''};
  if(/^practice(\/|$)/.test(h)){const id=h.split('/')[1]||'';const set=id==='top'||/^top-/.test(id)?TOPQ:PALL;return{view:'practice',q:[...PALL,...TOPQ].find(x=>x.id===id)||set.find(x=>!pdone[x.id])||set[0]}}
  const h1=h.replace(/^order-by-limit/,'order-by-top'),m=h1.match(/^(.*?)(?:-(\d+))?$/);let l=L.find(x=>x.id===h1)||L.find(x=>x.id===m[1]);
@@ -85,14 +97,19 @@ const hashFor=(l,s)=>'#'+l.id+(s?'-'+(s+1):'');
 function sideHTML(){
  const n=L.filter(l=>done[l.id]).length;
  return `<div class="sc"><div class="hd"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h5l1.5 1.5h6.5v8h-13z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Course <small>${L.length} lessons</small></div>
- ${CH.map((c,i)=>{const ls=L.filter(l=>l.c===i),d=ls.filter(l=>done[l.id]).length,on=les&&les.c===i;
-  return `<div class="ch${open[i]||on?' open':''}" data-c="${i}"><button data-oc="${i}" aria-expanded="${!!(open[i]||on)}"><svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="n">${String(i+1).padStart(2,'0')}</span>${esc(c)}<span class="c">${d}/${ls.length}</span></button>
+ ${CH.map((c,i)=>{const lvh=!i||PATH[i].lv!==PATH[i-1].lv?`<div class="lvh l${PATH[i].lv}">${LEVELS[PATH[i].lv]}</div>`:'';const ls=L.filter(l=>l.c===i),d=ls.filter(l=>done[l.id]).length,on=les&&les.c===i;
+  return lvh+`<div class="ch${open[i]||on?' open':''}" data-c="${i}"><button data-oc="${i}" aria-expanded="${!!(open[i]||on)}"><svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="n">${String(i+1).padStart(2,'0')}</span>${esc(c)}<span class="c">${d}/${ls.length}</span></button>
   <ul>${ls.map(l=>`<li><a href="${hashFor(l,0)}" class="${les===l&&view==='learn'?'on':''}"><span class="dot${done[l.id]?' done':''}"></span>${esc(l.t)}</a></li>`).join('')}</ul></div>`}).join('')}</div>
  <div class="ft">Progress <div class="bar"><i style="width:${n/L.length*100}%"></i></div><span>${n} / ${L.length}</span></div>`}
 
 /* ---------- step computation ---------- */
-function snap(db,tables){const o={},cat=TSQL.catalog(db);for(const t of tables){try{const r=db.exec(`SELECT rowid AS __r, * FROM ${t}`)[0];o[t]=r?{cols:r.columns.slice(1),rows:r.values}:{cols:db.exec(`SELECT name FROM pragma_table_info('${t}')`)[0]?.values.map(v=>v[0])||[],rows:[]};o[t].dec=cat.get(t.toLowerCase())?.cols.map(c=>c.ty.k==='dec'&&c.ty.s<3?c.ty.s:null)}catch(e){}}return o}
-function tableExists(db,t){try{return db.exec(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${t}'`).length>0}catch(e){return false}}
+const CAP=40;/* big tables show their first rows, plus the picked ones */
+function snap(db,tables,extra={}){const o={},cat=TSQL.catalog(db);for(const t of tables){const e=cat.get(t.toLowerCase());if(!e)continue;try{const q='`'+e.n+'`',ty=e.cols.map(c=>c.ty.k==='dec'&&c.ty.s<3?c.ty.s:null),cols=e.cols.map(c=>c.n);
+  if(e.view){const r=TSQL.run(`SELECT * FROM [${e.n}]`,db).sets[0];o[t]={cols,rows:r.values.slice(0,CAP).map((v,i)=>[i+1,...v]),n:r.values.length,dec:ty,view:1};continue}
+  const n=db.exec(`SELECT COUNT(*) FROM ${q}`)[0].values[0][0],P=extra[t];const w=n>CAP?` WHERE rowid IN (SELECT rowid FROM ${q} ORDER BY rowid LIMIT ${P&&P.size?6:14})${P&&P.size?` OR rowid IN (${[...P].slice(0,14).join(',')})`:''}`:'';
+  const r=db.exec(`SELECT rowid AS __r, ${cols.map(c=>'`'+c+'`').join(', ')} FROM ${q}${w} ORDER BY rowid`)[0];o[t]={cols,rows:r?r.values:[],n,dec:ty,temp:e.n[0]==='#',ix:cat.ix.filter(i=>i.t.toLowerCase()===e.n.toLowerCase())}}catch(x){}}return o}
+const tableExists=(db,t)=>TSQL.catalog(db).has(t.toLowerCase());
+const objs=db=>{const o=TSQL.objects(db);return[...o.views.map(x=>({k:'view',n:x.n,s:x.cols.map(c=>c.n).join(', '),d:x.def})),...o.procs.map(x=>({k:'procedure',n:x.n,s:x.sig,d:x.def})),...o.funcs.map(x=>({k:'function',n:x.n,s:x.sig,d:x.def})),...o.trigs.map(x=>({k:'trigger',n:x.n,s:`on ${x.on} · after ${x.ev.join(', ').toLowerCase()}`,d:x.def}))]};
 function picksFrom(spec,db){const o={};for(const t in spec){const c=spec[t];if(c==='*')o[t]='*';else if(!c)o[t]=new Set();else try{const r=db.exec(`SELECT rowid FROM ${t} WHERE ${c}`);o[t]=new Set(r.length?r[0].values.map(v=>v[0]):[])}catch(e){}}return o}
 function traceMap(res,shown){if(!res)return[];const out=[];res.columns.forEach((rc,ri)=>{const n=rc.toLowerCase();
  for(const t of shown){const T=TS[t];if(!T)continue;
@@ -104,47 +121,62 @@ function compute(){
  const st=les.steps[si];const db=fresh();if(les.setup)TSQL.run(les.setup,db);
  if(st.k!=='practice')for(let j=0;j<si;j++){const s=les.steps[j];if(s.k==='change'&&s.q)try{TSQL.run(s.q,db)}catch(e){}}
  const q=custom??st.q,ph=custom?'done':st.ph||'done';
- let shown=(custom?null:st.tables)||(q?tablesIn(q):null)||[];if(!shown.length)shown=les.tables||tablesIn(les.sol);
- shown=shown.filter(t=>tableExists(db,t)||(st.k==='change'&&/create\s+table/i.test(q||'')));
- const isWrite=!!q&&/\b(insert|update|delete|create|alter|drop|truncate|into)\b|^\s*begin\b/i.test(strip(q));
- const before=isWrite?snap(db,shown):null;
+ if(st.fig&&custom===null){db.close();TS={};return{st,q:null,ph:'idle',fig:st.fig(),shown:[],after:{},picks:{},refs:new Set()}}
+ const want=(!custom&&st.tables)||null,run=q&&ph!=='idle';
+ const pre=want||touched(db,q),before=run?snap(db,[...new Set([...pre,...touched(db,q)])]):null,ob=objs(db);
  let appRes=null;if(st.stale&&!custom){try{appRes=TSQL.run(st.aq,db).sets.pop()}catch(e){}}
- let r=null;if(q&&ph!=='idle'){r=exec(q,db)}
- shown=shown.filter(t=>tableExists(db,t));
- const after=snap(db,shown);
- let picks={};if(q&&ph!=='idle'&&!isWrite){picks=(!custom&&st.pick)?picksFrom(st.pick,db):{};const k=r?.pick;if(!Object.keys(picks).length&&k&&shown.includes(k.t))try{const x=TSQL.raw(db,k.s)[0];picks={[k.t]:new Set(x?x.values.map(v=>v[0]):[])}}catch(e){}}
- if(!st.stale||custom){if(isWrite&&!r?.err&&st.aq&&!custom){try{appRes=TSQL.run(st.aq,db).sets.pop()}catch(e){}}else if(r&&!r.err)appRes=last(r)}
- if(isWrite&&custom&&!r.err){const t=shown[0];if(t)try{appRes=db.exec(`SELECT * FROM ${t}`).pop()}catch(e){}}
+ let r=null;if(run)r=exec(q,db);
+ let shown=[...new Set(want||(q?[...pre,...touched(db,q)]:[]))];if(!shown.length)shown=les.tables||touched(db,les.sol);
+ const oa=objs(db).map(o=>({...o,nu:run&&!ob.some(x=>x.n===o.n&&x.d===o.d)}));
+ let picks={};if(run&&(!r.wrote||r.pick)){picks=(!custom&&st.pick)?picksFrom(st.pick,db):{};const k=r.pick;if(!Object.keys(picks).length&&k&&shown.includes(k.t))try{const x=TSQL.raw(db,k.s)[0];picks={[k.t]:new Set(x?x.values.map(v=>v[0]):[])}}catch(e){}}
+ const after=snap(db,shown,picks);shown=shown.filter(t=>after[t]||before&&before[t]).slice(0,5);
+ const isWrite=!!(run&&r.wrote);
+ if(!st.stale||custom){if(!custom&&st.aq&&run){try{appRes=TSQL.run(st.aq,db).sets.pop()}catch(e){}}else if(r&&r.sets.length)appRes=last(r);else if(custom&&isWrite&&!r.err&&after[shown[0]]){const T=after[shown[0]];appRes={columns:T.cols,values:T.rows.map(x=>x.slice(1))}}}
+ let plan=null;if(st.plan&&run&&!r.err)try{plan=TSQL.plan(q,db)}catch(e){}
  const refs=new Set((strip(q||'').toLowerCase().match(/[a-z_]+/g)||[]));const star=/select\s+(distinct\s+)?(top\s*\(?\s*\d+\s*\)?\s+(percent\s+)?(with\s+ties\s+)?)?(\w+\.)?\*/i.test(q||'');
  db.close();
- TS=after;return{st,q,ph,shown,before,after,r,picks,refs,star,isWrite,appRes}}
+ const defn=run&&!r.err&&!r.sets.length&&oa.some(o=>o.nu);
+ TS=after;return{st,q,ph,shown,defn,before:isWrite?before:null,after,r,picks,refs,star,isWrite,appRes,objs:oa,plan}}
 
 /* ---------- canvas rendering ---------- */
 function dbCard(t,d,c){
- const T=c.after[t],B=c.before&&c.before[t],P=c.picks[t];
+ const gone=!c.after[t],T=c.after[t]||{...c.before[t],rows:[]},B=c.before&&(c.before[t]||(T.temp||/create\s+table|\binto\b/i.test(strip(c.q||''))?{rows:[],cols:T.cols}:null)),P=c.picks[t];
  const bm=B?new Map(B.rows.map(r=>[r[0],r])):null,am=new Map(T.rows.map(r=>[r[0],r]));
- let rows=T.rows.map(r=>({r,cl:bm&&!bm.has(r[0])?'add':P?(P==='*'||P.has(r[0])?'pk':'dim'):''}));
- if(bm)B.rows.forEach(r=>{if(!am.has(r[0]))rows.push({r,cl:'del'})}),rows.sort((a,b)=>a.r[0]-b.r[0]);
+ let rows=T.rows.map(r=>({r,cl:bm&&!bm.has(r[0])&&T.n<=CAP&&!T.view?'add':P?(P==='*'||P.has(r[0])?'pk':'dim'):''}));
+ if(bm&&!T.view&&(T.n??0)<=CAP)B.rows.forEach(r=>{if(!am.has(r[0]))rows.push({r,cl:'del'})}),rows.sort((a,b)=>a.r[0]-b.r[0]);
  const pc=P?(P==='*'?T.rows.length:P.size):0;
- return `<div class="card db"><div class="chd"><span class="tic"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1.5h12v11H1zM1 5h12M1 8.5h12M5 1.5v11" fill="none" stroke="#fff" stroke-width="1.3"/></svg></span><b>${t}</b><span class="cnt">${T.rows.length} rows${P?` · ${pc} picked`:''}</span></div>
- <div class="tw"><table><thead><tr>${T.cols.map(h=>`<th class="${c.star||c.refs.has(h.toLowerCase())?'on':''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((x,i)=>{const p=bm&&x.cl===''?bm.get(x.r[0]):null;
-  return `<tr class="${x.cl}" data-t="${t}" data-i="${x.r[0]}">${x.r.slice(1).map((v,j)=>`<td class="${isNum(v)?'n':''}${p&&p[j+1]!==v?' chg':''}">${fmt(v,T.dec?.[j])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div></div>`}
+ const tot=c.shown.reduce((a,x)=>a+((c.after[x]||{rows:[]}).rows.length),0),lim=c.shown.length>2?8:c.shown.length>1&&tot>30?12:99,full=rows.length;
+ if(rows.length>lim+1){const hot=x=>x.cl&&x.cl!=='dim'||bm&&bm.has(x.r[0])&&x.r.some((v,j)=>v!==bm.get(x.r[0])[j]),keep=new Set(rows.filter(hot).slice(0,lim));for(const x of rows){if(keep.size>=lim)break;keep.add(x)}rows=rows.filter(x=>keep.has(x))}
+ return `<div class="card db"><div class="chd"><span class="tic"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1.5h12v11H1zM1 5h12M1 8.5h12M5 1.5v11" fill="none" stroke="#fff" stroke-width="1.3"/></svg></span><b>${esc(t)}</b>${T.view?'<span class="tg2">view</span>':t[0]==='#'?'<span class="tg2">temp</span>':''}${gone?'<span class="tg2 bad">dropped</span>':''}<span class="cnt">${(gone?0:T.n??T.rows.length).toLocaleString('en')} rows${P?` · ${pc} picked`:''}</span></div>${T.ix&&T.ix.length?`<div class="ixs">${T.ix.map(i=>`<span title="Index">⚡ ${esc(i.n)} (${esc(i.c.map(x=>x[0]).join(', '))}${i.inc.length?` + ${esc(i.inc.join(', '))}`:''})</span>`).join('')}</div>`:''}
+ <div class="tw"><table><thead><tr>${T.cols.map(h=>`<th class="${c.star||c.refs.has(h.toLowerCase())?'on':''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((x,i)=>{const p=bm&&!T.view&&x.cl===''&&B.cols.join()===T.cols.join()?bm.get(x.r[0]):null;
+  return `<tr class="${x.cl}" data-t="${t}" data-i="${x.r[0]}">${x.r.slice(1).map((v,j)=>`<td class="${isNum(v)?'n':''}${p&&p[j+1]!==v?' chg':''}">${fmt(v,T.dec?.[j])}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>${!gone&&T.n>rows.length?`<div class="more">showing ${rows.length} of ${T.n.toLocaleString('en')} rows</div>`:''}</div>`}
+const OI={view:'V',procedure:'P',function:'ƒ',trigger:'⚡'};
+const objCard=c=>!c.objs||!c.objs.length?'':`<div class="card ob"><div class="chd"><span class="tic o">{ }</span><b>Saved objects</b><span class="cnt">${c.objs.length}</span></div><ul>${c.objs.map(o=>`<li class="${o.nu?'nu':''}"><i title="${o.k}">${OI[o.k]}</i><span><b>${esc(o.n)}</b><small>${o.k}${o.s?' · '+esc(o.s):''}</small></span>${o.nu?'<em>saved</em>':''}</li>`).join('')}</ul></div>`;
+/* messages, run log and plan: shared by the canvas and the playground */
+const setHTML=(s,main)=>s.values.length?`<div class="tw"><table><thead><tr>${s.columns.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.values.slice(0,200).map((row,i)=>`<tr${main?` data-ri="${i}" style="animation-delay:${(.04+Math.min(i,12)*.015).toFixed(3)}s"`:''}>${row.map((v,j)=>`<td class="${isNum(v)?'n':''}${typeof v==='string'&&v.length>28?' lng':''}">${fmt(v,s.dec?.[j])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<div class="empty">0 rows. The query ran, but nothing matched.</div>';
+const msgList=r=>(r.msgs||[]).filter(m=>m.t!=='r'&&!(m.t==='e'&&m.x===r.err));
+const msgHTML=l=>`<div class="msgs">${l.map(m=>`<div class="${m.t}">${esc(m.x)||'&nbsp;'}</div>`).join('')}</div>`;
+function logHTML(tr){let pv={},pp='';return`<table class="rl"><thead><tr><th>#</th><th>line</th><th>what ran</th><th>variables after it</th></tr></thead><tbody>${tr.slice(0,120).map((t,i)=>{const same=t.p===pp;const v=Object.entries(t.v).map(([k,x])=>`<span class="${same&&pv[k]===x?'':'nw'}">${esc(k)} = ${x===null?'NULL':esc(String(x).slice(0,60))}</span>`).join('');pv=t.v;pp=t.p;return`<tr${t.p?' class="in"':''}><td>${i+1}</td><td>${t.p?`<b>${esc(t.p)}</b> `:''}${t.ln}</td><td style="padding-left:${10+t.d*14}px"><code>${esc(t.x)}</code>${t.note?`<em>${esc(t.note)}</em>`:''}</td><td>${v}</td></tr>`}).join('')}</tbody></table>${tr.length>120?`<div class="more">showing the first 120 of ${tr.length} steps</div>`:''}`}
+const planHTML=p=>`<div class="plan">${p.map((x,i)=>`${i?'<i aria-hidden="true">→</i>':''}<div class="${/Scan/.test(x.op)?'scan':/Seek/.test(x.op)?'seek':/Lookup|Sort/.test(x.op)?'warn':''}"><b>${esc(x.op)}</b>${x.on?`<code>${esc(x.on)}${x.ix?' · '+esc(x.ix):''}</code>`:''}<small>${x.seek?'jumps straight to the matching rows':x.n!=null?`reads all ${x.n.toLocaleString('en')} rows`:esc(x.why||'')}</small></div>`).join('')}<i aria-hidden="true">→</i><div class="sel"><b>Result</b></div></div>`;
 function resCard(c){
  let body,cnt;
  if(!c.q||c.ph==='idle'){cnt='no query yet';body='<div class="empty">The result appears here…</div>'}
  else if(c.ph==='send'){cnt='paused here';body='<div class="empty pz"><b>Paused on purpose</b><span>This step freezes the moment the database is still reading rows, so nothing has come back yet.</span><button class="nxb" data-nx>Show the rows coming back →</button></div>'}
- else if(c.r.err){cnt='error';body=`<div class="rerr">${errHTML(c.r.err,c.q)}</div>`}
- else{const s=last(c.r);
-  if(!s){cnt=c.r.changes+' changed';body=`<div class="rok">OK · ${c.r.changes} row${c.r.changes==1?'':'s'} affected by the last statement</div>`}
-  else{cnt=s.values.length+' row'+(s.values.length==1?'':'s');RES=s;TR=traceMap(s,c.shown);
-   body=s.values.length?`<div class="tw"><table><thead><tr>${s.columns.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.values.slice(0,200).map((row,i)=>`<tr data-ri="${i}" style="animation-delay:${(.04+Math.min(i,12)*.015).toFixed(3)}s">${row.map((v,j)=>`<td class="${isNum(v)?'n':''}">${fmt(v,s.dec?.[j])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:`<div class="empty">0 rows. The query ran, but nothing matched.</div>`}}
- return `<div class="card res"><div class="chd"><span class="tic r"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 3h10M2 7h10M2 11h6" stroke="#fff" stroke-width="1.5"/></svg></span><b>result</b><span class="cnt">${cnt}</span></div>${body}</div>`}
+ else{const st=c.r.sets,n=st.length;const ml=msgList(c.r),noisy=ml.some(m=>m.t!=='i');
+  if(c.r.err)cnt='error';else if(!n)cnt=c.r.changes?c.r.changes+' changed':'done';else cnt=n>1?n+' results':st[0].values.length+' row'+(st[0].values.length==1?'':'s');
+  if(n){RES=st[n-1];TR=traceMap(RES,c.shown)}
+  const mod=!n&&!c.r.err&&c.objs&&c.objs.some(o=>o.nu);
+  body=(c.r.err?`<div class="rerr">${errHTML(c.r.err,c.q)}</div>`:'')+st.slice(-4).map((x,i,a)=>(n>1?`<div class="rno">Result ${n-a.length+i+1}</div>`:'')+setHTML(x,i===a.length-1)).join('')
+   +(!n&&!c.r.err?`<div class="rok">${mod?'Commands completed successfully. The definition is saved; nothing runs until it’s called.':c.r.changes?`OK · ${c.r.changes} row${c.r.changes==1?'':'s'} affected by the last statement`:'Commands completed successfully.'}</div>`:'')+(noisy&&ml.length?`<div class="rno">Messages</div>${msgHTML(ml)}`:'')}
+ const pl=c.plan?`<div class="card pln"><div class="chd"><span class="tic r">⌁</span><b>Plan</b><span class="cnt">how the rows were found</span></div>${planHTML(c.plan)}</div>`:'';
+ const sub=(c.r&&c.r.trace&&c.r.trace.length>1?`<div class="card log"><div class="chd"><span class="tic r">▶</span><b>Run log</b><span class="cnt">${c.r.trace.length} steps</span></div><div class="tw">${logHTML(c.r.trace)}</div></div>`:'');
+ return pl+`<div class="card res"><div class="chd"><span class="tic r"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 3h10M2 7h10M2 11h6" stroke="#fff" stroke-width="1.5"/></svg></span><b>result</b><span class="cnt">${cnt}</span></div>${body}</div>${sub}`}
 const GC={'Technical':'#0969da','Billing':'#8250df','Onboarding':'#1b7c83','Engineering':'#bc4c00'};
 const ini=n=>String(n||'?').split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
 function appBody(kind,r,ph,st){
  if(ph==='idle'&&!(st.stale))return`<div class="nothing">Nothing to show yet.<br>The page hasn't asked the database for anything.</div>`;
  if(ph==='send')return`<div class="skel">${'<div></div>'.repeat(4)}</div><div class="empty pz" style="padding:14px"><b>Waiting for the rows</b><span>The page can't show agents until the result arrives in the next step.</span><button class="nxb" data-nx>Next step →</button></div>`;
- if(!r)return`<div class="nothing">This page couldn't load its data.</div>`;
+ if(!r)return`<div class="nothing">${ERR?'This page couldn’t load its data.':'This step returned no rows, so the page has nothing new to show.'}</div>`;
  const C=r.columns.map(c=>c.toLowerCase()),V=r.values.slice(0,40),fi=(...n)=>C.findIndex(c=>n.includes(c));
  const d=(i)=>`style="animation-delay:${(.04+Math.min(i,12)*.02).toFixed(3)}s"`;
  if(!V.length)return`<div class="nothing">No results.</div>`;
@@ -159,18 +191,22 @@ function appBody(kind,r,ph,st){
  if(kind==='bars'&&ni!==undefined&&ni>0){const mx=Math.max(...V.map(v=>Math.abs(v[ni]||0)))||1;
   return`<div class="bars">${V.map((v,i)=>`<div class="r it" ${d(i)}><span>${v[0]===null?'<span class="null">NULL</span>':esc(v[0])}</span><span class="t"><i style="width:${Math.abs(v[ni]||0)/mx*100}%"></i></span><b>${fmt(v[ni])}</b></div>`).join('')}</div>`}
  return`<div class="lst">${V.map((v,i)=>`<div class="li it" ${d(i)}><b>${fmt(v[0])}</b>${v.slice(1).map((x,j)=>`<span>${esc(C[j+1])}: ${fmt(x)}</span>`).join('')}</div>`).join('')}</div>`}
-function appCard(c){
+let ERR=false;
+function appCard(c){ERR=!!(c.r&&c.r.err);
  const a=(!custom&&c.st.app)||les.app||{k:'list',u:'helpdesk.example',h:'Page'};
  const ph=c.ph==='send'?'send':(c.ph==='idle'&&!c.st.stale)?'idle':'done';
  const tag=ph==='send'?'waiting for rows (paused)':ph==='idle'?'idle':c.st.stale&&!custom?'showing an old snapshot':custom?'rendering your query':c.appRes?`✓ ${c.appRes.values.length} row${c.appRes.values.length==1?'':'s'} → ${c.appRes.values.length} ${({shelf:'cards',tickets:'tickets',bars:'bars',stats:'tiles'})[a.k]||'items'}`:'rendered from the result';
  const sub=ph==='send'?'Loading…':ph==='idle'?'No data requested':c.appRes?`${c.appRes.values.length} item${c.appRes.values.length==1?'':'s'}`:c.r?.err?'Error loading data':'';
  return `<div class="zone appz"><div class="wtag">${tag}</div><h6>APP</h6><div class="wwin"><div class="wbar"><i></i><i></i><i></i><span>${esc(a.u)}</span></div><div class="wpg"><h4>${esc(a.h)}</h4><div class="sub">${sub}</div>${appBody(a.k,c.appRes,ph,c.st)}</div></div></div>`}
+const inner0=()=>$('#inner');
 function renderStage(){
  const c=compute();const q=c.q;
  RES=null;TR=[];
+ if(c.fig){inner0().innerHTML=`<div class="left full"><div class="zone figz"><h6>THE IDEA</h6><div class="figb">${c.fig}</div></div></div>`;$('#cv').classList.toggle('anim',anim);anim=true;camApply();renderSteps();renderPanel(c);tour(c);return}
  const pill=q&&c.ph!=='idle'?`<div class="qpill${custom?' you':''}"><b>${custom?'✎':'←'}</b><span>${esc(q.replace(/\s+/g,' ').trim())}</span></div>`:'';
  const inner=$('#inner');
- inner.innerHTML=`<div class="left"><div class="zone">${pill}<h6>DATABASE</h6><div class="dbz">${c.shown.map(t=>dbCard(t,0,c)).join('')||(c.st.k==='practice'?'<p class="empty">This table doesn&rsquo;t exist yet. Write the statement in the editor and press <b>Run</b> to see it here.</p>':'<p class="empty">No tables in this query.</p>')}</div></div><div class="zone"><h6>QUERY RESULT</h6>${resCard(c)}</div></div>${appCard(c)}`;
+ inner.innerHTML=`<div class="left"><div class="zone">${pill}<h6>DATABASE</h6><div class="dbz">${(o=>c.objs&&c.objs.some(x=>x.nu)?objCard(c)+o:o+objCard(c))(c.shown.map(t=>dbCard(t,0,c)).join(''))||(c.st.k==='practice'?'<p class="empty">This table doesn&rsquo;t exist yet. Write the statement in the editor and press <b>Run</b> to see it here.</p>':'<p class="empty">No tables in this query.</p>')}</div></div><div class="zone"><h6>QUERY RESULT</h6>${resCard(c)}</div></div>${appCard(c)}`;
+ if(wide()){const d=NODE.db(),l=$('#inner .left'),a=NODE.app();a.style.marginTop=d.offsetHeight>430&&!c.defn?Math.max(0,Math.min(d.offsetHeight+26,l.offsetHeight-a.offsetHeight))+'px':''}
  $('#cv').classList.toggle('anim',anim);anim=true;
  camApply();linkDraw(c);
  renderSteps();renderPanel(c);tour(c)}
@@ -189,7 +225,7 @@ function renderPanel(c){
  const ed=`<div class="sqlp"><div class="shd">SQL Server <small>T-SQL</small></div><div class="edbox"><pre aria-hidden="true"><code></code></pre><textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SQL editor">${esc(code)}</textarea></div>
   <div class="edbar"><button class="btn pri" data-act="run">Run</button>${st.k==='practice'?'<button class="btn blue" data-act="check">Check</button><span class="sp"></span><button class="btn" data-act="hint">Hint</button><button class="btn" data-act="expect">Expected</button><button class="btn" data-act="sol">Solution</button>':`<span class="sp"></span>${custom!==null?'<button class="btn" data-act="reset">Back to the lesson</button>':'<span style="font-size:12px;color:var(--mut);align-self:center">Edit and run your own version</span>'}`}</div>
   <div class="fb" id="fb"></div>${runsAs(code)}</div>`;
- $('#panel').innerHTML=top+ed;sync($('#ta'))}
+ $('#panel').innerHTML=top+(c.fig?'':ed);sync($('#ta'))}
 function sync(ta){if(!ta)return;ta.previousElementSibling.firstChild.innerHTML=hl(ta.value)+'\n';ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}
 
 /* ---------- camera: the canvas is a world moved by one transform (x, y, scale) ---------- */
@@ -258,7 +294,7 @@ const finite=a=>a.effect?.getTiming?.().iterations!==Infinity;
 function holdIn(el){el?.getAnimations?.({subtree:true}).forEach(a=>{if(finite(a)){a.pause();a.currentTime=0}})}
 function playIn(el,skip){const an=(el?.getAnimations?.({subtree:true})||[]).filter(finite);if(skip&&an.length){const m=Math.min(...an.map(a=>a.effect.getTiming().delay||0));an.forEach(a=>a.currentTime=Math.max(0,m-120))}an.forEach(a=>a.play())}
 async function tour(c){stopTour();const id=tourId;if(!wide())return;
- const shots=c.ph==='idle'?[[['app'],0]]:c.ph==='send'?[[['db'],160],[['db','res'],0]]:c.st.k==='change'?[[['db'],260],[['db','res','app'],0]]:[[['db'],160],[['db','res'],260],[['res','app'],0]];
+ const shots=c.fig?[[['db'],0]]:c.ph==='idle'?[[['app'],0]]:c.ph==='send'?[[['db'],160],[['db','res'],0]]:c.defn?[[['db'],420],[['db','app'],0]]:c.st.k==='change'?($('#inner .left').offsetHeight*.55>$('#cv').clientHeight-64?[[['db'],700],[['res','app'],0]]:[[['db'],260],[['db','res','app'],0]]):[[['db'],160],[['db','res'],260],[['res','app'],0]];
  lastShot=shots[shots.length-1][0];
  if(!tourOn||custom!==null||c.st.k==='practice'){if(!fitDone)await focusNodes(['db','res','app'],32,{instant:true,lo:.5}),fitDone=true;else if(!userZoom)camFit();return}
  fitDone=true;userZoom=false;const cv=$('#cv');cv.classList.add('touring');
@@ -282,63 +318,93 @@ $('#inner').addEventListener('pointerleave',()=>document.querySelectorAll('#inne
 
 /* ---------- checking ---------- */
 const norm=v=>v===null?'∅':isNum(v)?String(Math.round(v*1e4)/1e4):String(v);
-function resultOf(code,l){if(l.verify){const db=fresh();try{if(l.setup)TSQL.run(l.setup,db);TSQL.run(code,db);const r=TSQL.raw(db,l.verify);return r[0]||{columns:[],values:[]}}finally{db.close()}}
- const r=exec(code);if(r.err)throw new Error(r.err);return last(r)||{columns:[],values:[]}}
-function check(l,sql){let a;try{a=resultOf(sql,l)}catch(e){return{ok:0,m:'Your query has an error.<br>'+errHTML(e.message,sql)}}const b=resultOf(l.sol,l);
+function resultOf(code,l){const db=fresh();try{if(l.setup)TSQL.run(l.setup,db);
+  if(l.verify||l.vt){TSQL.run(code,db);if(l.verify){const r=TSQL.raw(db,l.verify);return r[0]||{columns:[],values:[]}}let r;try{r=TSQL.run(l.vt,db)}catch(e){e.chk=1;throw e}return last(r)||{columns:[],values:[]}}
+  return last(TSQL.run(code,db))||{columns:[],values:[]}}finally{db.close()}}
+function check(l,sql){let a;try{a=resultOf(sql,l)}catch(e){return{ok:0,m:(e.chk?'Your code ran, but it didn’t pass the test that uses it.<br>':'Your query has an error.<br>')+errHTML(e.message,sql)}}const b=resultOf(l.sol,l);
  if(a.columns.length!==b.columns.length)return{ok:0,m:`Expected ${b.columns.length} column${b.columns.length==1?'':'s'}; yours has ${a.columns.length}.`};
  if(a.values.length!==b.values.length)return{ok:0,m:`Expected ${b.values.length} row${b.values.length==1?'':'s'}; yours has ${a.values.length}.`};
- const A=a.values.map(r=>JSON.stringify(r.map(norm))),B=b.values.map(r=>JSON.stringify(r.map(norm)));if(A.join()===B.join())return{ok:1};
- if([...A].sort().join()===[...B].sort().join())return l.ord?{ok:0,m:'The right rows, but in the wrong order.'}:{ok:1};
+ const A=a.values.map(r=>JSON.stringify(r.map(norm))),B=b.values.map(r=>JSON.stringify(r.map(norm)));const good=()=>l.must&&!l.must[0].test(strip(sql))?{ok:0,m:l.must[1]}:{ok:1};if(A.join()===B.join())return good();
+ if([...A].sort().join()===[...B].sort().join())return l.ord?{ok:0,m:'The right rows, but in the wrong order.'}:good();
  return{ok:0,m:'Right shape, but some values differ. Press Expected to compare.'}}
 function tblHTML(r){return`<div class="tw"><table><thead><tr>${r.columns.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${r.values.slice(0,200).map(row=>`<tr>${row.map((v,j)=>`<td class="${isNum(v)?'n':''}">${fmt(v,r.dec?.[j])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
 
 /* ---------- pages ---------- */
-const SCH=Object.fromEntries([...SEED.matchAll(/CREATE TABLE (\w+) \((.*)\);/g)].map(m=>[m[1],m[2].split(/,\s*(?![^(]*\))/).map(c=>c.split(' ').slice(0,2))]));
-function playground(){return`<div class="wrap"><h1>Playground</h1><p class="lede">A free SQL Server console on the help desk database: customers, support agents, tickets, the hours worked on them and CSAT survey scores. Changes persist until you reset, so you can create tables, insert rows and query them.</p><p class="eng">Runs inside this page on a practice engine that follows SQL Server’s rules and messages. Stored procedures, MERGE and loops need a real SQL Server.</p>
- <div class="pg"><div class="sch">${Object.entries(SCH).map(([t,c],i)=>`<details${i<2?' open':''}><summary>${t}</summary>${c.map(([n,y])=>`<div>${n} <small>${y}</small></div>`).join('')}<button class="btn" data-act="pins" data-t="${t}">Query ${t}</button></details>`).join('')}</div>
- <div><div class="sqlp"><div class="shd">SQL Server <small>T-SQL</small></div><div class="edbox"><pre aria-hidden="true"><code></code></pre><textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SQL editor">${esc(store.get('play',SAMPLES[2]))}</textarea></div><div class="edbar"><button class="btn pri" data-act="prun">Run</button><span class="sp"></span><button class="btn" data-act="preset">Reset database</button></div></div>
- <div class="res2" id="pout"></div></div></div></div>`}
-function cheat(){return`<div class="wrap vw"><h1>Visual cheat sheet</h1><p class="lede">Every important SQL topic as a picture: what goes in, what the query does, what comes out. The examples use the help desk tables, so you can paste any snippet into the playground. Each topic ends with practice questions.</p>
- <nav class="toc" aria-label="Topics">${VT.map((t,i)=>`<a href="#cheatsheet/${t.id}"><span>${String(i+1).padStart(2,'0')}</span>${esc(t.t)}</a>`).join('')}</nav>
- <div class="vt">${VT.map((t,i)=>{const d=t.qs.filter(q=>pdone[q.id]).length;return`<section class="vc" id="t-${t.id}"><header><span class="num">${String(i+1).padStart(2,'0')}</span><h2>${esc(t.t)}</h2></header><p class="w">${t.w}</p><div class="pic">${t.pic()}</div>
+const pctOf=ls=>ls.filter(l=>done[l.id]).length;
+function home(){const nx=L.find(l=>l.id===store.get('at',''))||null,todo=L.find(l=>!done[l.id])||L[0],go1=nx&&!done[nx.id]?nx:todo,n=pctOf(L),all=[...PALL,...TOPQ],pn=all.filter(q=>pdone[q.id]).length;const lw=['Read data with confidence','Change data, build tables, reuse results','Program the database','Make it safe, fast and shared'];
+ return`<div class="wrap hm"><section class="hero"><div><h1>SQL Server, from your first query to stored procedures</h1><p class="lede">Every lesson shows the tables, the query and the result moving together. Change any query and watch what happens. ${L.length} lessons, ${TOPICS.length} cheat sheet topics and ${all.length} practice questions, all in T-SQL.</p>
+ <div class="hb"><a class="btn navy" href="${hashFor(go1,0)}">${n||nx?`Continue: ${esc(go1.t)}`:'Start with lesson 1'} <span aria-hidden="true">→</span></a><a class="btn" href="#playground">Open the playground</a></div>
+ ${n||pn?`<div class="hp"><span>${n} of ${L.length} lessons</span><div class="bar"><i style="width:${100*n/L.length}%"></i></div><span>${pn} of ${all.length} questions</span><div class="bar"><i style="width:${100*pn/all.length}%"></i></div></div>`:''}</div>
+ <div class="pic" aria-hidden="true">${fig(mt('tickets',['id','status'],[[111,'escalated'],[112,'open'],[113,'open'],[114,'duplicate']],{r:{0:'dim',1:'hit',2:'hit',3:'dim'}}),ar('EXEC usp_open_tickets'),mt('result',['id','name'],[[112,'Hana Sato'],[113,'Ben Okafor']],{r:{0:'add',1:'add'}}))}</div></section>
+ <h2 class="hh">The path</h2>${LEVELS.map((lv,k)=>`<section class="lvl l${k}"><header><b>${lv}</b><span>${lw[k]}</span></header><div class="cgr">${PATH.map((p,i)=>({p,i})).filter(x=>x.p.lv===k).map(({p,i})=>{const ls=L.filter(l=>l.c===i),d=pctOf(ls),f=ls.find(l=>!done[l.id])||ls[0];return`<a class="chc${d===ls.length?' all':''}" href="${hashFor(f,0)}"><span class="num">${String(i+1).padStart(2,'0')}</span><b>${esc(p.t)}</b><small>${esc(p.w)}</small><span class="cf"><span class="bar"><i style="width:${100*d/ls.length}%"></i></span>${d}/${ls.length}</span></a>`}).join('')}</div></section>`).join('')}
+ <h2 class="hh">Use what you learn</h2><div class="cgr three"><a class="chc" href="#playground"><b>Playground</b><small>A SQL Server style console with an object explorer, messages, a run log and query plans. ${EX.flatMap(e=>e[1]).length} ready-made examples.</small></a><a class="chc" href="#cheatsheet"><b>Visual cheat sheet</b><small>${TOPICS.length} topics, each as a picture with the syntax and one thing to remember.</small></a><a class="chc" href="#practice"><b>Practice</b><small>${PALL.length} questions by topic, plus the top 50 interview questions. Checked on the database.</small></a></div></div>`}
+/* ---------- playground: explorer, examples, results ---------- */
+let PR=null,PTAB='res';const XO=new Set(['T:agents']);
+const smp=p=>p.k==='int'||p.k==='dec'||p.k==='bit'||p.k==='float'?'1':p.k==='date'||p.k==='dt'?"'2025-06-01'":"'Billing'";
+function explorer(){if(!PDB)return'<p class="empty">Loading…</p>';const o=TSQL.objects(PDB),det=(id,n,meta,body)=>`<details data-x="${esc(id)}"${XO.has(id)?' open':''}><summary>${esc(n)}${meta?`<small>${meta}</small>`:''}</summary>${body}</details>`;
+ const b=(a,q,t)=>`<button class="btn" data-act="${a}" data-q="${esc(q)}">${t}</button>`,code=d=>b('xs',d.replace(/^\s*CREATE\b(?!\s+OR)/i,'CREATE OR ALTER'),'Show code');
+ const tb=t=>det('T:'+t.n,t.n,t.rows.toLocaleString('en'),t.cols.map(c=>`<div>${c.pk?'<span class="k pk">PK</span>':c.fk?`<span class="k fk" title="points at ${esc(c.fk)}">FK</span>`:''}${esc(c.n)} <small>${esc(c.ty)}</small></div>`).join('')+t.ix.map(i=>`<div class="ixr">⚡ ${esc(i.n)}</div>`).join('')+`<p>${b('xq',`SELECT TOP 100 * FROM ${t.n};`,'Query it')}</p>`);
+ const sec=(t,l)=>l.length?`<h6>${t}</h6>${l.join('')}`:'';
+ return sec('Tables',o.tables.filter(t=>!t.temp).map(tb))+sec('Temporary tables',o.tables.filter(t=>t.temp).map(tb))+sec('Views',o.views.map(v=>det('V:'+v.n,v.n,'',v.cols.map(c=>`<div>${esc(c.n)} <small>${esc(c.ty)}</small></div>`).join('')+`<p>${b('xq',`SELECT * FROM ${v.n};`,'Query it')}${code(v.def)}</p>`)))
+  +sec('Stored procedures',o.procs.map(p=>{const out=p.ps.filter(x=>x.out);const call=(out.length?`DECLARE ${out.map((x,i)=>`@out${i+1} ${x.k==='int'?'INT':x.k==='str'?'VARCHAR(100)':x.k==='date'?'DATE':'DECIMAL(18,2)'}`).join(', ')};\n`:'')+`EXEC ${p.n}${p.ps.filter(x=>!x.def).map((x,i)=>`${i?',':''}\n  ${x.n} = ${x.out?`@out${out.indexOf(x)+1} OUTPUT`:smp(x)}`).join('')};`+(out.length?`\nSELECT ${out.map((x,i)=>`@out${i+1} AS ${x.n.slice(1)}`).join(', ')};`:'');return det('P:'+p.n,p.n,'',(p.sig?p.sig.split(', ').map(x=>`<div>${esc(x)}</div>`).join(''):'<div><small>no parameters</small></div>')+`<p>${b('xs',call,'Write the call')}${code(p.def)}</p>`)}))
+  +sec('Functions',o.funcs.map(f=>{const a=f.ps.map(smp).join(', ');return det('F:'+f.n,f.n,'',(f.sig?f.sig.split(', ').map(x=>`<div>${esc(x)}</div>`).join(''):'')+`<p>${b('xs',f.k==='FN'?`SELECT dbo.${f.n}(${a}) AS result;`:`SELECT * FROM dbo.${f.n}(${a});`,'Write the call')}${code(f.def)}</p>`)}))
+  +sec('Triggers',o.trigs.map(t=>det('R:'+t.n,t.n,t.off?'off':'',`<div>on ${esc(t.on)}</div><div><small>after ${esc(t.ev.join(', ').toLowerCase())}</small></div><p>${code(t.def)}</p>`)))+sec('Sequences',o.seqs.map(q=>det('S:'+q.n,q.n,'',`<div><small>${esc(q.def)}</small></div>`)))}
+function playground(){const h=store.get('hist',[]);return`<div class="wrap ide"><div class="ideh"><h1>Playground</h1><p class="eng">Your own help desk database. Changes stay until you reset it. It runs inside this page on a practice engine that follows SQL Server’s rules and messages.</p></div>
+ <div class="pg"><aside class="sch" id="oex" aria-label="Object explorer">${explorer()}</aside>
+ <div><div class="ptool"><label>Load an example <select id="exs"><option value="">Choose…</option>${EX.map(([g,l],i)=>`<optgroup label="${esc(g)}">${l.map(([t],j)=>`<option value="${i}-${j}">${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></label><label>Recent <select id="hist"${h.length?'':' disabled'}><option value="">${h.length?'Choose…':'Nothing yet'}</option>${h.map((q,i)=>`<option value="${i}">${esc(q.replace(/\s+/g,' ').slice(0,70))}</option>`).join('')}</select></label><span class="sp"></span><button class="btn" data-act="preset">Reset database</button></div>
+ <div class="sqlp big"><div class="shd">SQL Server <small>T-SQL</small></div><div class="edbox"><pre aria-hidden="true"><code></code></pre><textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SQL editor">${esc(store.get('play',SAMPLES[2]))}</textarea></div><div class="edbar"><button class="btn pri" data-act="prun">Run</button><span class="tipk"><kbd>Ctrl</kbd> <kbd>Enter</kbd> runs · select some lines to run only those</span></div></div>
+ <div class="tabs2" role="tablist" id="ptabs"></div><div class="res2" id="pout"></div></div></div></div>`}
+function renderOut(){const r=PR,o=$('#pout'),tb=$('#ptabs');if(!o)return;if(!r){tb.innerHTML='';o.innerHTML='<div class="empty">Press Run to see the result here.</div>';return}
+ const ms=(r.msgs||[]).filter(m=>m.t!=='r'),tabs=[['res','Results',r.sets.length||''],['msg','Messages',ms.length||''],['log','Run log',r.trace?r.trace.length:0],['plan','Plan',r.plan&&r.plan.length?r.plan.length:0]].filter(t=>t[2]!==0);if(!tabs.some(t=>t[0]===PTAB))PTAB='res';
+ tb.innerHTML=tabs.map(([k,t,n])=>`<button role="tab" aria-selected="${k===PTAB}" data-act="ptab" data-k="${k}">${t}${n?` <small>${n}</small>`:''}</button>`).join('')+`<span class="sp"></span><span class="meta">${r.part?'ran the selected text · ':''}${r.err?'stopped with an error':'finished'} in ${r.ms<1?'<1':Math.round(r.ms)} ms</span>`;
+ const er=r.err?`<div class="rerr">${errHTML(r.err,r.q)}</div>`:'';
+ o.innerHTML=PTAB==='msg'?er+(msgList(r).length?msgHTML(msgList(r)):''):PTAB==='log'?`<div class="tw logw">${logHTML(r.trace)}</div>`:PTAB==='plan'?planHTML(r.plan)+'<p class="meta">Estimated by the practice engine, using SQL Server’s names. A real server may choose differently, for example a scan on tables this small.</p>'
+  :er+(r.sets.length?r.sets.slice(0,30).map((s,i)=>`<p class="meta">${r.sets.length>1?`Result ${i+1} · `:''}${s.values.length} row${s.values.length===1?'':'s'}</p>${setHTML(s)}`).join(''):r.err?'':`<div class="rok">${r.changes?`OK · ${r.changes} row${r.changes===1?'':'s'} affected by the last statement`:'Commands completed successfully.'}</div>`)}
+/* ---------- cheat sheet ---------- */
+function cheat(){let k=0;return`<div class="wrap vw"><h1>Visual cheat sheet</h1><p class="lede">${TOPICS.length} topics as pictures: what goes in, what the statement does, what comes out. The examples use the help desk tables, so you can paste them into the playground.</p>
+ <input class="flt" id="vq" type="search" placeholder="Filter: join, trigger, temp table…" aria-label="Filter topics">
+ ${VG.map(([g,ids])=>`<section class="vg"><h2 class="hh">${esc(g)}</h2><nav class="toc" aria-label="${esc(g)}">${ids.map(id=>{const t=TOPICS.find(x=>x.id===id);return`<a href="#cheatsheet/${id}">${esc(t.t)}</a>`}).join('')}</nav>
+ <div class="vt">${ids.map(id=>{const t=TOPICS.find(x=>x.id===id);k++;const d=t.qs.filter(q=>pdone[q.id]).length,ls=L.find(l=>l.id===t.les);return`<section class="vc" id="t-${t.id}" data-s="${esc((t.t+' '+t.w+' '+t.c).toLowerCase())}"><header><span class="num">${String(k).padStart(2,'0')}</span><h2>${esc(t.t)}</h2></header><p class="w">${t.w}</p><div class="pic">${t.pic()}</div>
  <div class="code"><div class="cap">Syntax<button class="btn" data-act="copy" data-t="${esc(t.c)}">Copy</button></div><pre><code>${hl(t.c)}</code></pre></div><p class="tipx"><b>Remember</b> ${esc(t.tip)}</p>
- ${t.qs.length?`<div class="vcf"><span class="pd">${t.qs.map(q=>`<i class="${q.lv}${pdone[q.id]?' on':''}" title="${LVN[q.lv]}"></i>`).join('')} ${d}/${t.qs.length} solved · easy → hard</span><a class="btn navy" href="#practice/${(t.qs.find(q=>!pdone[q.id])||t.qs[0]).id}">Practice ${t.qs.length} questions <span aria-hidden="true">→</span></a></div>`:''}</section>`}).join('')}</div></div>`}
+ <div class="vcf">${t.qs.length?`<span class="pd">${t.qs.map(q=>`<i class="${q.lv}${pdone[q.id]?' on':''}" title="${LVN[q.lv]}"></i>`).join('')} ${d}/${t.qs.length} solved</span>`:'<span class="pd"></span>'}${ls?`<a class="btn" href="${hashFor(ls,0)}">Lesson</a>`:''}${t.qs.length?`<a class="btn navy" href="#practice/${(t.qs.find(q=>!pdone[q.id])||t.qs[0]).id}">Practice <span aria-hidden="true">→</span></a>`:''}</div></section>`}).join('')}</div></section>`).join('')}<p class="empty" id="vnone" hidden>No topic matches.</p></div>`}
 const lvb=l=>`<span class="lvb ${l}">${LVN[l]}</span>`;
-function practice(q){const top=!!q.top,set=top?TOPQ:PALL,t=top?null:VT.find(x=>x.qs.includes(q)),n=set.filter(x=>pdone[x.id]).length,gi=set.indexOf(q),pv=set[gi-1],nx=set[gi+1];
+function practice(q){const top=!!q.top,set=top?TOPQ:PALL,t=top?null:TOPICS.find(x=>x.qs.includes(q)),n=set.filter(x=>pdone[x.id]).length,gi=set.indexOf(q),pv=set[gi-1],nx=set[gi+1];
  const tabs=tablesIn(q.sol).filter(x=>x!=='feedback');
  const rail=top?`<nav class="ptl tg50" aria-label="Top 50 questions">${['e','m','h'].map(l=>{const g=TOPQ.filter(x=>x.lv===l);return`<div class="pt"><b>${LVN[l]} <small>${g.filter(x=>pdone[x.id]).length}/${g.length}</small></b><span>${g.map(y=>`<a href="#practice/${y.id}" class="qd ${l}${pdone[y.id]?' ok':''}${y===q?' cur':''}" aria-label="Question ${y.n}${pdone[y.id]?', solved':''}">${y.n}</a>`).join('')}</span></div>`}).join('')}</nav>`
-  :`<nav class="ptl" aria-label="Practice topics">${VT.filter(x=>x.qs.length).map(x=>`<div class="pt${x===t?' on':''}"><a href="#practice/${x.qs[0].id}">${esc(x.t)}<small>${x.qs.filter(y=>pdone[y.id]).length}/${x.qs.length}</small></a><span>${x.qs.map((y,j)=>`<a href="#practice/${y.id}" class="qd ${y.lv}${pdone[y.id]?' ok':''}${y===q?' cur':''}" title="${LVN[y.lv]}" aria-label="${esc(x.t)} question ${j+1}, ${LVN[y.lv]}${pdone[y.id]?', solved':''}">${j+1}</a>`).join('')}</span></div>`).join('')}</nav>`;
+  :`<nav class="ptl grp" aria-label="Practice topics">${VG.map(([g,ids])=>{const ts=ids.map(id=>TOPICS.find(x=>x.id===id)).filter(x=>x.qs.length),qa=ts.flatMap(x=>x.qs);return`<details${ts.includes(t)?' open':''}><summary>${esc(g)}<small>${qa.filter(y=>pdone[y.id]).length}/${qa.length}</small></summary>${ts.map(x=>`<div class="pt${x===t?' on':''}"><a href="#practice/${(x.qs.find(y=>!pdone[y.id])||x.qs[0]).id}">${esc(x.t)}<small>${x.qs.filter(y=>pdone[y.id]).length}/${x.qs.length}</small></a>${x===t?`<span>${x.qs.map((y,j)=>`<a href="#practice/${y.id}" class="qd ${y.lv}${pdone[y.id]?' ok':''}${y===q?' cur':''}" title="${LVN[y.lv]}" aria-label="${esc(x.t)} question ${j+1}, ${LVN[y.lv]}${pdone[y.id]?', solved':''}">${j+1}</a>`).join('')}</span>`:''}</div>`).join('')}</details>`}).join('')}</nav>`;
  return`<div class="wrap pw"><h1>Practice</h1>
  <div class="pmode" role="tablist"><a role="tab" aria-selected="${!top}" href="#practice/${(PALL.find(x=>!pdone[x.id])||PALL[0]).id}">By topic <small>${PALL.length} · easy, medium, hard in every topic</small></a><a role="tab" aria-selected="${top}" href="#practice/top">Top 50 interview questions <small>real company scenarios, no topic hints</small></a></div>
- <p class="lede">${top?'Mixed questions the way interviewers and managers ask them: a business request, not a topic name. Work out which SQL fits. They go from easy to hard.':'Every topic has easy, medium and hard questions, checked against the database. Stuck? Open the picture, then the hint.'}</p>
+ <p class="lede">${top?'Mixed questions the way interviewers and managers ask them: a business request, not a topic name. Work out which SQL fits. They go from easy to hard.':'Every topic has easy, medium and hard questions, from SELECT to triggers. Your code really runs, and the result is checked. Stuck? Open the picture, then the hint.'}</p>
  <div class="ptop"><b>${n} / ${set.length} solved</b><div class="bar"><i style="width:${100*n/set.length}%"></i></div><button class="btn" data-act="prnext">Next unsolved <span aria-hidden="true">→</span></button>
  <span class="lgd">${lvb('e')}${lvb('m')}${lvb('h')}</span></div>
  <div class="pp">${rail}
  <section class="pcard"><div class="pch">${top?`<span class="tg">Interview question ${q.n} of 50</span>`:`<span class="tg">${esc(t.t)}</span><span>Question ${t.qs.indexOf(q)+1} of ${t.qs.length}</span>`}${lvb(q.lv)}${pdone[q.id]?'<span class="okb">Solved</span>':''}</div>
- <p class="pq">${q.q}</p><div class="ptabs">Tables: ${tabs.map(x=>`<code>${x}</code>`).join(' ')}${q.verify?' · <i>changes the data: checked on a fresh copy</i>':''}${q.ord?' · <i>row order matters</i>':''}</div>
+ <p class="pq">${q.q}</p><div class="ptabs">Tables: ${tabs.map(x=>`<code>${x}</code>`).join(' ')}${q.verify||q.vt?' · <i>checked by using what you made, on a fresh copy</i>':''}${q.ord?' · <i>row order matters</i>':''}</div>
  ${top?'':`<details class="ppic"><summary>Show the picture for “${esc(t.t)}”</summary><div class="pic">${t.pic()}</div><pre class="snip"><code>${hl(t.c)}</code></pre></details>`}
  <div class="sqlp"><div class="shd">SQL Server <small>T-SQL · Ctrl+Enter runs</small></div><div class="edbox"><pre aria-hidden="true"><code></code></pre><textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your SQL for this question">${esc(pdraft[q.id]||'')}</textarea></div>
  <div class="edbar"><button class="btn pri" data-act="prrun">Run</button><button class="btn blue" data-act="prcheck">Check</button><span class="sp"></span><button class="btn" data-act="prhint">Hint</button><button class="btn" data-act="prexp">Expected</button><button class="btn" data-act="prsol">Solution</button></div></div>
  <div id="pfb" aria-live="polite"></div><div class="res2" id="pout"></div>
  <div class="nv">${pv?`<a class="btn" href="#practice/${pv.id}"><span aria-hidden="true">←</span> Previous</a>`:'<span></span>'}${nx?`<a class="btn navy" href="#practice/${nx.id}">Next question <span aria-hidden="true">→</span></a>`:'<span></span>'}</div></section></div></div>`}
-function prRun(){if(!SQL||!pq)return;const v=$('#ta').value;if(!v.trim())return;const o=$('#pout');
- if(pq.verify){try{const r=resultOf(v,pq);o.innerHTML=`<p class="meta">The table after your statements</p>`+tblHTML(r)}catch(e){o.innerHTML=`<div class="rerr" style="margin:0">${errHTML(e.message,v)}</div>`}return}
- const r=exec(v);if(r.err){o.innerHTML=`<div class="rerr" style="margin:0">${errHTML(r.err,v)}</div>`;return}const s2=last(r);
- o.innerHTML=s2?`<p class="meta">${s2.values.length} rows</p>`+tblHTML(s2):`<div class="rok" style="margin:0">OK · ${r.changes} row(s) changed</div>`}
-function prun(){const ta=$('#ta');if(!SQL||!ta)return;store.set('play',ta.value);const r=exec(ta.value,PDB);const o=$('#pout');
- if(r.err){o.innerHTML=`<div class="rerr" style="margin:0">${errHTML(r.err,ta.value)}</div>`;return}const s=last(r);
- o.innerHTML=s?`<p class="meta">${s.values.length} rows</p>`+tblHTML(s):`<div class="rok" style="margin:0">OK · ${r.changes} row(s) changed</div>`}
+function prRun(){if(!SQL||!pq)return;const v=$('#ta').value;if(!v.trim())return;const o=$('#pout');const db=fresh();let r;try{r=exec(v,db);let chk='';
+  if(!r.err&&(pq.verify||pq.vt))try{const x=pq.verify?TSQL.raw(db,pq.verify)[0]:last(TSQL.run(pq.vt,db));if(x)chk=`<p class="meta">What the checker looks at</p>`+setHTML(x)}catch(e){chk=`<div class="rerr"><b>The test that uses your code failed.</b><br>${errHTML(e.message,v)}</div>`}
+  o.innerHTML=(r.err?`<div class="rerr">${errHTML(r.err,v)}</div>`:'')+r.sets.map((s,i)=>`<p class="meta">${r.sets.length>1?`Result ${i+1} · `:''}${s.values.length} rows</p>${setHTML(s)}`).join('')+(!r.sets.length&&!r.err?`<div class="rok">${r.changes?`OK · ${r.changes} row(s) affected`:'Commands completed successfully.'}</div>`:'')+(msgList(r).some(m=>m.t!=='i')?msgHTML(msgList(r)):'')+chk}finally{db.close()}}
+function setTa(v,sel){const ta=$('#ta');if(!ta)return;ta.value=v;sync(ta);ta.focus();ta.setSelectionRange(0,0);if(sel)ta.scrollIntoView({block:'nearest'})}
+function prun(){const ta=$('#ta');if(!SQL||!ta)return;store.set('play',ta.value);const sel=ta.value.slice(ta.selectionStart,ta.selectionEnd).trim(),part=sel.length>5&&sel.length<ta.value.trim().length,code=part?sel:ta.value;if(!code.trim())return;
+ const t0=performance.now(),r=exec(code,PDB);r.ms=performance.now()-t0;r.q=code;r.part=part;if(!r.err)try{r.plan=TSQL.plan(code,PDB)}catch(e){}
+ PR=r;PTAB=!r.sets.length&&!r.err&&msgList(r).some(m=>m.t==='p')?'msg':'res';const h=store.get('hist',[]).filter(x=>x!==code);h.unshift(code);store.set('hist',h.slice(0,15));
+ const hs=$('#hist');if(hs){hs.disabled=false;hs.innerHTML='<option value="">Choose…</option>'+h.slice(0,15).map((q,i)=>`<option value="${i}">${esc(q.replace(/\s+/g,' ').slice(0,70))}</option>`).join('')}
+ for(const x of [...document.querySelectorAll('#oex details')])x.open?XO.add(x.dataset.x):XO.delete(x.dataset.x);const was=new Set([...document.querySelectorAll('#oex details')].map(d=>d.dataset.x));$('#oex').innerHTML=explorer();document.querySelectorAll('#oex details').forEach(d=>{if(!was.has(d.dataset.x))d.classList.add('fresh')});renderOut()}
 
 /* ---------- router ---------- */
 function go(){
  const loc=locate();view=loc.view;stopPlay();
  document.body.classList.remove('open');setMenu&&setMenu();
  document.querySelectorAll('[data-n]').forEach(a=>a.classList.toggle('on',a.dataset.n===view));
- if(les)$('[data-n=learn]').setAttribute('href',hashFor(les,si));
+ {const x=les||L.find(l=>l.id===store.get('at',''))||L[0];$('[data-n=learn]').setAttribute('href',hashFor(x,les?si:0))}
  const g=$('#appg');g.querySelector('.page')?.remove();
- if(view!=='learn'){$('#stage').hidden=true;$('#panel').hidden=true;$('#panel').innerHTML='';$('#inner').innerHTML='';fitDone=false;const p=document.createElement('main');p.className='page';pq=view==='practice'?loc.q:null;p.innerHTML=view==='playground'?playground():view==='practice'?practice(pq):cheat();g.appendChild(p);sync($('#ta'));$('#side').innerHTML=sideHTML();if(view==='playground'&&SQL)prun();
+ if(view!=='learn'){$('#stage').hidden=true;$('#panel').hidden=true;$('#panel').innerHTML='';$('#inner').innerHTML='';fitDone=false;const p=document.createElement('main');p.className='page';pq=view==='practice'?loc.q:null;p.innerHTML=view==='home'?home():view==='playground'?playground():view==='practice'?practice(pq):cheat();g.appendChild(p);sync($('#ta'));$('#side').innerHTML=sideHTML();if(view==='playground'){const ex=/^(\d+)-(\d+)$/.exec(loc.a||'');if(ex&&EX[+ex[1]]?.[1][+ex[2]]){$('#ta').value=EX[+ex[1]][1][+ex[2]][1];sync($('#ta'))}renderOut();if(SQL&&!PR&&/^\s*(select|with)\b/i.test($('#ta').value)&&!/\binto\b/i.test($('#ta').value))prun()}
   if(view==='cheatsheet'){const el=loc.a&&document.getElementById('t-'+loc.a);if(el)el.scrollIntoView({block:'start'})}else{p.scrollTop=0;const on=p.querySelector('.pt.on');if(on&&!wide()){const r=on.parentElement;r.scrollLeft=on.offsetLeft-r.offsetLeft-12}}
-  document.title=({playground:'Playground',practice:'Practice',cheatsheet:'Visual cheat sheet'})[view]+' · SQL learning course';return}
+  document.title=({home:'Learn SQL Server',playground:'Playground',practice:'Practice',cheatsheet:'Visual cheat sheet'})[view]+' · SQL learning course';return}
  $('#stage').hidden=false;$('#panel').hidden=false;
  const changed=les!==loc.l;les=loc.l;si=loc.s;custom=null;if(changed)fitDone=false;store.set('at',les.id);
  document.title=les.t+' · SQL learning course';
@@ -354,8 +420,8 @@ function togglePlay(){if(timer){stopPlay();return}timer=setInterval(()=>{if(les.
 
 /* ---------- palette ---------- */
 let pi=0;
-function palList(){const q=$('#pq').value.toLowerCase().trim();const res=L.filter(l=>!q||(l.t+' '+CH[l.c]+' '+l.steps.map(s=>s.t+' '+(s.q||'')).join(' ')).toLowerCase().includes(q)).slice(0,30);pi=Math.min(pi,Math.max(res.length-1,0));
- $('#pl').innerHTML=res.map((l,i)=>`<li><a href="${hashFor(l,0)}" class="${i===pi?'sel':''}">${esc(l.t)}<small>${String(l.c+1).padStart(2,'0')} ${esc(CH[l.c])}</small></a></li>`).join('')||'<li class="meta" style="padding:10px">No lessons match.</li>'}
+function palList(){const q=$('#pq').value.toLowerCase().trim();const hit=x=>!q||x.toLowerCase().includes(q);const res=[...L.filter(l=>hit(l.t+' '+CH[l.c]+' '+l.steps.map(s=>s.t+' '+(s.q||'')).join(' '))).map(l=>({h:hashFor(l,0),t:l.t,g:CH[l.c],s:hit(l.t)?0:2})),...(q?TOPICS.filter(t=>hit(t.t+' '+t.c)).map(t=>({h:'#cheatsheet/'+t.id,t:t.t,g:'Cheat sheet',s:hit(t.t)?1:3})):[]),...(q?EX.flatMap(([g,l],i)=>l.map(([t,x],j)=>({h:`#playground/${i}-${j}`,t,g:'Playground example',s:hit(t)?1:4}))).filter(x=>x.s<2):[])].sort((a,b)=>q?a.s-b.s:0).slice(0,q?40:200);pi=Math.min(pi,Math.max(res.length-1,0));
+ $('#pl').innerHTML=res.map((r,i)=>`<li><a href="${r.h}" class="${i===pi?'sel':''}">${esc(r.t)}<small>${esc(r.g)}</small></a></li>`).join('')||'<li class="empty">Nothing found</li>';$('#pl .sel')?.scrollIntoView({block:'nearest'})}
 function openPal(){const d=$('#pal');if(d.open)return;$('#pq').value='';pi=0;palList();try{d.showModal()}catch(e){d.setAttribute('open','')}$('#pq').focus()}
 $('#sbtn').onclick=openPal;
 $('#pq').addEventListener('input',()=>{pi=0;palList()});
@@ -402,8 +468,11 @@ document.addEventListener('click',e=>{
  else if(a==='prusesol'){const ta=$('#ta');ta.value=fmtSql(pq.sol);ta.dispatchEvent(new Event('input',{bubbles:true}))}
  else if(a==='prexp'){if(!SQL)return;const r=resultOf(pq.sol,pq);$('#pfb').innerHTML=`<div class="hn"><b>Expected output</b>${pq.verify?' (the table after your statements)':''}${pq.ord?', in this order':', in any order'}. Column names don't have to match.<div style="margin-top:8px;background:var(--bg);border-radius:8px">${tblHTML(r)}</div></div>`}
  else if(a==='prnext'){const nx=(pq&&pq.top?TOPQ:PALL).find(x=>!pdone[x.id]);if(nx)location.hash='#practice/'+nx.id;else toast('Every question is solved')}
- else if(a==='pins'){const ta=$('#ta');ta.value=`SELECT * FROM ${b.dataset.t};`;sync(ta);prun()}
- else if(a==='preset'){if(PDB){PDB.close();PDB=fresh()}$('#pout').innerHTML='<div class="rok" style="margin:0">The database is back to its original state.</div>'}});
+ else if(a==='xq'){setTa(b.dataset.q,1);prun()}else if(a==='xs')setTa(b.dataset.q,1);
+ else if(a==='ptab'){PTAB=b.dataset.k;renderOut()}
+ else if(a==='preset'){if(PDB){PDB.close();PDB=fresh()}PR=null;$('#oex').innerHTML=explorer();renderOut();toast('The database is back to its original state')}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='exs'&&t.value){const[i,j]=t.value.split('-');setTa(EX[i][1][j][1]);t.value=''}else if(t.id==='hist'&&t.value){setTa(store.get('hist',[])[+t.value]);t.value=''}});
+document.addEventListener('input',e=>{if(e.target.id!=='vq')return;const q=e.target.value.toLowerCase().trim();let n=0;document.querySelectorAll('.vg').forEach(g=>{let k=0;g.querySelectorAll('.vc').forEach(c=>{const on=!q||c.dataset.s.includes(q);c.hidden=!on;if(on)k++});g.hidden=!k;g.querySelector('.toc').hidden=!!q;n+=k});$('#vnone').hidden=!!n});
 const drawer=()=>innerWidth<1600;
 function setMenu(){const b=document.body,o=drawer()?b.classList.contains('open'):!b.classList.contains('noside');$('#menu').setAttribute('aria-expanded',o)}
 $('#menu').onclick=()=>{const b=document.body;if(drawer()){b.classList.toggle('open');if(b.classList.contains('open'))setTimeout(()=>$('#side .on')?.scrollIntoView({block:'center'}),60)}else{b.classList.toggle('noside');store.set('noside',b.classList.contains('noside')?1:0)}setMenu()};

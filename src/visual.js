@@ -163,5 +163,5 @@ const LVO={e:0,m:1,h:2},LVN={e:'Easy',m:'Medium',h:'Hard'};
 VT.forEach(t=>{const base=(PQ[t.id]||[]).map((x,i)=>({...x,id:t.id+'-'+(i+1),lv:LV[t.id+'-'+(i+1)]||'m'}));const n=base.length;
  const ext=(PX[t.id]||[]).map((x,i)=>({...x,id:t.id+'-'+(n+i+1),lv:x.l}));
  t.qs=[...base,...ext].map(x=>({...x,sol:x.s,verify:x.v,ord:x.o})).sort((a,b)=>LVO[a.lv]-LVO[b.lv])});
-const PALL=VT.flatMap(t=>t.qs);
+
 

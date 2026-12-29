@@ -1,4 +1,3 @@
-const CH=['SQL fundamentals','Joins and relationships','Grouping and aggregation','Query composition','Window functions','Writing data','Interview practice'];
 const SHELF={k:'shelf',u:'helpdesk.example/agents',h:'Agents'};
 const ORD={k:'tickets',u:'helpdesk.example/admin/tickets',h:'Tickets'};
 const LISTC={k:'list',u:'helpdesk.example/admin/customers',h:'Customers'};
