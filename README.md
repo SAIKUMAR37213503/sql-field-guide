@@ -2,6 +2,8 @@
 
 A visual SQL Server (T-SQL) course, from the first `SELECT` to stored procedures, triggers and indexes.
 
+**Open the course: [sql-field-guide.vercel.app](https://sql-field-guide.vercel.app)**
+
 - **Learn:** 90 step-by-step lessons in 16 chapters (Beginner, Intermediate, Advanced, Expert). Every step shows the tables, the query and the result together.
 - **Playground:** a SQL Server style console with an object explorer, messages, a run log, query plans and 30 examples.
 - **Cheat sheet:** 42 topics, each as a picture with its syntax.
