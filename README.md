@@ -24,3 +24,8 @@ python3 build.py
 ```
 
 This joins the files in `src/` into `index.html`.
+
+## Publish
+
+The repository is connected to Vercel: every push to `main` publishes `index.html`. Run the build and commit `index.html`
+together with your changes in `src/`. Vercel only serves the finished page (see `.vercelignore`).
