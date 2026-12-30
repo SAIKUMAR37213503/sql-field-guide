@@ -1,6 +1,6 @@
 """Build the course: index.html (the interactive course) and the readable pages, sitemap and styles.
 
-One-time setup for the pages: npm install --no-save sql.js@1.10.3
+One-time setup for the pages: npm install --no-save sql.js@1.17.0
 """
 import subprocess
 

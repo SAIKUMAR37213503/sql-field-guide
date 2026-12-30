@@ -308,7 +308,7 @@ const FN={
  __right:(s,n)=>s===null||n===null?null:n<=0?'':String(s).slice(-n),__sub:(s,a,n)=>{if(s===null||a===null||n===null)return null;const e=a-1+n;return String(s).slice(Math.max(a-1,0),Math.max(e,0))},
  /* one more round of a recursive CTE; 0 means no limit in SQL Server, but a browser needs one */
  __rlv:(d,m)=>{if(d===0)RLN=0;if(m&&d>=m)throw X(530,`The statement terminated. The maximum recursion ${m} has been exhausted before statement completion.`);if(++RLN>200000||d>=32767)throw X(0,'This recursive query kept adding rows, so it was stopped. Check the WHERE in its second part.');return d+1},
- __rep:(s,n)=>s===null||n===null||n<0?null:String(s).repeat(n),__stuff:(s,a,n,r)=>s===null||a===null||n===null||a<1||a>String(s).length?null:String(s).slice(0,a-1)+(r??'')+String(s).slice(a-1+n),
+ __rep:(s,n)=>{if(s===null||n===null||n<0)return null;s=String(s);return s.repeat(Math.min(n,Math.ceil(8000/(s.length||1)))).slice(0,8000)},__stuff:(s,a,n,r)=>s===null||a===null||n===null||a<1||a>String(s).length?null:String(s).slice(0,a-1)+(r??'')+String(s).slice(a-1+n),
  __rev:s=>s===null?null:[...String(s)].reverse().join(''),
  __m:(f,x,y)=>{if(x===null||(f==='pow'&&y===null))return null;const r=({ceil:Math.ceil,floor:Math.floor,sqrt:Math.sqrt,pow:Math.pow,sign:Math.sign,sq:v=>v*v,exp:Math.exp,log:Math.log,log10:Math.log10})[f](x,y);if(Number.isNaN(r)||!isFinite(r))throw X(3623,'An invalid floating point operation occurred.');return r},
  __len:(s,n,t,c)=>{if(s!==null&&String(s).length>n)throw X(2628,`String or binary data would be truncated in table '${DB}.dbo.${t}', column '${c}'. Truncated value: '${String(s).slice(0,n)}'.`);return s},
@@ -335,7 +335,19 @@ const FNDB={
  __seq:db=>n=>{const z=ses(db),o=catalog(db).objs.get(n);const v=z.sq.has(n)?z.sq.get(n)+o.by:o.st;z.sq.set(n,v);return v},
  __getv:db=>n=>ses(db).fr.vars.get(n).v,__setv:db=>(n,v)=>{ses(db).fr.vars.get(n).v=v;return v}};
 function arm(db,sql){let have=REG.get(db);if(!have)REG.set(db,have=new Set());for(const n of new Set(sql.match(/__[a-z0-9]+(?=\()/g)||[]))if(!have.has(n)){if(FN[n])db.create_function(n,FN[n]);else if(FNDB[n])db.create_function(n,FNDB[n](db));else continue;have.add(n)}}
-const raw=(db,sql)=>{arm(db,sql);return db.exec(sql)};
+/* results are collected in memory, so a query that returns a huge number of rows is stopped */
+const MAXROWS=200000;
+const raw=(db,sql)=>{arm(db,sql);const out=[];for(const st of db.iterateStatements(sql)){try{let v=null;while(st.step()){if(!v)out.push({columns:st.getColumnNames(),values:v=[]});if(v.push(st.get())>MAXROWS)throw X(0,`This query returned more than ${MAXROWS.toLocaleString('en')} rows, so it was stopped. Add TOP to see some of them, or COUNT(*) to count them.`)}}catch(e){try{st.free()}catch(x){}throw e}}return out};
+
+/* A stopwatch inside the engine. SQLite can call a function every few thousand steps and stops when it returns 1, but this build has no
+   call to switch that on. The three fields that hold it are set directly instead: their place is fixed for this exact version of SQLite.
+   It is tried on a throwaway database first, and stays off if the version or the outcome is different. */
+const LIMIT=3000,WATCH={v:'3.54.1',at:380};let DL=Infinity,HIT=false,WF=null;
+const sw=(SQL,db,f)=>SQL.writeArrayToMemory(new Uint8Array(new Uint32Array([f,0,20000]).buffer),db.db+WATCH.at);
+function watch(SQL,db){if(WF===null){WF=0;let t;try{t=new SQL.Database();if(typeof t.db==='number'&&SQL.writeArrayToMemory&&SQL.addFunction&&t.exec('SELECT sqlite_version()')[0].values[0][0]===WATCH.v){let n=0,test=true,e='';
+   const f=SQL.addFunction(()=>{if(test)return++n===2?1:0;if(performance.now()<=DL)return 0;DL=Infinity;HIT=true;return 1},'ii');sw(SQL,t,f);
+   try{t.exec('WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 50000) SELECT COUNT(*) FROM c')}catch(x){e=String(x.message)}test=false;if(n===2&&/interrupt/i.test(e))WF=f}}catch(x){}try{t.close()}catch(x){}}
+ if(WF)sw(SQL,db,WF);return!!WF}
 
 /* ---------- catalog ---------- */
 function catalog(db){const z=ses(db),v=db.exec('PRAGMA schema_version')[0].values[0][0]+'/'+z.ov;if(z.cat&&z.cv===v)return z.cat;const c=new Map();c.objs=new Map();c.spec=new Map();c.ix=[];c.db=db;
@@ -345,7 +357,7 @@ function catalog(db){const z=ses(db),v=db.exec('PRAGMA schema_version')[0].value
  z.cat=c;z.cv=v;return c}
 
 /* ---------- T-SQL -> engine SQL ---------- */
-const Q=n=>'`'+n.replace(/`/g,'``')+'`',L=s=>"'"+String(s).replace(/'/g,"''")+"'";
+const Q=n=>'`'+n.replace(/`/g,'``')+'`',L=s=>{s=String(s);if(s.length>5e6)throw new TE(0,1,'A text grew to more than 5 million characters, so the script was stopped.');return"'"+s.replace(/'/g,"''")+"'"};
 const AGG=new Set(['COUNT','COUNT_BIG','SUM','AVG','MIN','MAX','STRING_AGG','STDEV','STDEVP','VAR','VARP','APPROX_COUNT_DISTINCT']);
 const WIN=new Set(['ROW_NUMBER','RANK','DENSE_RANK','NTILE','LAG','LEAD','FIRST_VALUE','LAST_VALUE','PERCENT_RANK','CUME_DIST','PERCENTILE_CONT','PERCENTILE_DISC']);
 function kids(n){switch(n.t){case'or':case'and':case'cmp':case'bin':return[n.a,n.b];case'not':case'isnull':case'par':case'un':case'cast':case'any':return[n.e];case'udf':return n.args;case'in':return[n.e,...(n.l||[])];case'like':return[n.e,n.p];case'between':return[n.e,n.x,n.y];case'case':return[n.base,...n.wh.flat(),n.els].filter(Boolean);case'fn':return[...n.args,...(n.over?[...(n.over.part||[]),...(n.over.ord||[]).map(o=>o.e)]:[])]}return[]}
@@ -738,7 +750,7 @@ const strOf=(S,fr,e)=>raw(S.db,`SELECT ${bind(S,fr).str(e)}`)[0].values[0][0];
 const test=(S,fr,s)=>!!raw(S.db,`SELECT CASE WHEN ${bind(S,fr).cond(s.c)} THEN 1 ELSE 0 END`)[0].values[0][0];
 const fmsg=(m,a)=>{let i=0;return String(m??'').replace(/%[-+0# ]*\d*(?:\.\d+)?([sdiuoxX%])/g,(x,k)=>k==='%'?'%':i<a.length?(a[i++]??'(null)'):'(null)')};
 function log(S,fr,s,note){if(S.quiet||S.trace.length>=400)return;const v={};for(const x of fr.vars.values())if(!x.tbl&&x.nm)v[x.nm]=x.v;S.trace.push({ln:s.ln,p:fr.proc||'',d:S.depth,x:fr.src.slice(s.s0,s.c1||s.s1).replace(/--[^\n]*/g,'').replace(/\s+/g,' ').trim().slice(0,140),note:note||'',v})}
-function explain(e,s,db,b){if(e instanceof TE)return e;const m=String(e&&e.message||e);let r;if(r=/@@(\d+)@@([\s\S]*)/.exec(m))return new TE(+r[1],s.ln,r[2]);const cat=catalog(db),D=n=>`${n[0]==='#'?'tempdb':DB}.dbo.${short(n)===n?n:n[0]==='#'?n:'@'+short(n)}`,O=n=>/^dbo\./.test(n)?n:`dbo.${n}`;
+function explain(e,s,db,b){if(e instanceof TE)return e;const m=String(e&&e.message||e);let r;if(HIT||m==='interrupted')return slow(s.ln,1);if(r=/@@(\d+)@@([\s\S]*)/.exec(m))return new TE(+r[1],s.ln,r[2]);const cat=catalog(db),D=n=>`${n[0]==='#'?'tempdb':DB}.dbo.${short(n)===n?n:n[0]==='#'?n:'@'+short(n)}`,O=n=>/^dbo\./.test(n)?n:`dbo.${n}`;
  const verb=({insert:'INSERT',update:'UPDATE',delete:'DELETE',merge:'MERGE',truncate:'DELETE'})[s.t]||'INSERT';const spec=t=>cat.spec.get(t.toLowerCase());
  if(r=/NOT NULL constraint failed: (.+)\.(.+)/.exec(m))return new TE(515,s.ln,`Cannot insert the value NULL into column '${r[2]}', table '${D(r[1])}'; column does not allow nulls. ${verb==='MERGE'?'UPDATE':verb} fails.`);
  if(r=/UNIQUE constraint failed: (.+)/.exec(m)){const cs=r[1].split(', ').map(x=>x.split('.')),t=cs[0][0],c=cs.map(x=>x[1].toLowerCase()).join();const k=(spec(t)||{cons:[]}).cons.find(k=>(k.k==='pk'||k.k==='uq')&&k.c.map(x=>x.toLowerCase()).join()===c);
@@ -753,7 +765,8 @@ function explain(e,s,db,b){if(e instanceof TE)return e;const m=String(e&&e.messa
 const record=(S,e)=>{e.dress();S.errs.push(e);S.msgs.push({t:'e',x:e.message});S.lerr=e.n||50000};
 function undoTx(S){if(S.Z.tx){try{S.db.exec('ROLLBACK')}catch(e){}S.Z.tx=0;S.Z.ov++}}
 function seq(S,fr,l){for(const s of l){const r=step(S,fr,s);if(r)return r}return 0}
-function step(S,fr,s){if(++S.steps>20000||!(S.steps%256)&&performance.now()-S.t0>5000)throw Object.assign(new TE(0,s.ln,`This script ran ${S.steps>20000?'more than 20,000 statements':'for more than 5 seconds'}, so it was stopped. Check that the WHILE condition becomes false at some point.`),{fatal:1});
+const slow=(l,q)=>Object.assign(new TE(0,l,q?`This query ran for more than ${LIMIT/1000} seconds, so it was stopped. It probably combines far too many rows: check that every JOIN has an ON condition that links the two tables.`:`This script ran for more than ${LIMIT/1000} seconds, so it was stopped. Check that the WHILE condition becomes false at some point.`),{fatal:1});
+function step(S,fr,s){if(HIT)throw slow(s.ln,1);if(++S.steps>20000)throw Object.assign(new TE(0,s.ln,'This script ran more than 20,000 statements, so it was stopped. Check that the WHILE condition becomes false at some point.'),{fatal:1});if(!(S.steps%64)&&performance.now()-S.t0>LIMIT)throw slow(s.ln);
  const guard=f=>{try{return f()}catch(e0){const e=explain(e0,s,S.db,S.lastq||'');e.fr=e.fr||fr;if(fr.proc&&!e.proc)e.proc=fr.proc;throw e.dress()}};
  switch(s.t){case'block':return seq(S,fr,s.b);
   case'if':{S.flow=true;const ok=guard(()=>test(S,fr,s));log(S,fr,s,ok?'true':s.b?'false → ELSE':'false');S.rc=0;return ok?step(S,fr,s.a):s.b?step(S,fr,s.b):0}
@@ -885,8 +898,9 @@ function exec1(S,fr,s){const db=S.db,Z=S.Z,ex=q=>{S.lastq=q;return raw(db,q)};
    if(s.k!=='TABLE'){delObj(db,o.k,o.n);continue}for(const x of c.values())if(!x.view&&!x.virt&&x.n!==o.n&&db.exec(`SELECT 1 FROM pragma_foreign_key_list('${x.n}') WHERE lower("table")='${k}'`).length)throw new TE(3726,s.ln,`Could not drop object '${o.n}' because it is referenced by a FOREIGN KEY constraint.`);
    ex(`DROP TABLE ${Q(o.n)}`);delObj(db,'U',o.n);for(const i of c.ix)if(i.t.toLowerCase()===k)delObj(db,'IX',i.n);for(const x of c.objs.values())if(x.k==='TR'&&x.on.toLowerCase()===k)delObj(db,'TR',x.n);fr.tmp=fr.tmp.filter(x=>x!==o.n);Z.id.delete(k)}S.changes=0;S.wrote=true;return}}
  throw new TE(0,s.ln,'This statement isn’t supported here.')}
-function run(sql,db){const prog=parse(sql),S=newS(db);const fin=()=>({sets:S.sets,msgs:S.msgs.length?S.msgs:[{t:'i',x:'Commands completed successfully.'}],changes:S.changes,pick:S.dml||!prog.length||prog[prog.length-1].t!=='select'?null:S.pick,wrote:S.wrote,trace:S.flow?S.trace:null});
- S.Z.opt={IDINS:S.Z.opt.IDINS};for(let i=0;i<prog.length;){const b=prog[i].batch,l=[];while(i<prog.length&&prog[i].batch===b)l.push(prog[i++]);const fr=frame(S,sql);fr.top=1;try{seq(S,fr,l)}catch(e){if(!(e instanceof TE))throw e;S.depth=0;S.tryd=0;S.trg=0;S.chain=[];record(S,e)}finally{leave(S,fr,1)}}
+function run(sql,db){if(DL!==Infinity)return run0(sql,db);HIT=false;DL=performance.now()+LIMIT;try{return run0(sql,db)}finally{DL=Infinity;HIT=false}}
+function run0(sql,db){const prog=parse(sql),S=newS(db);const fin=()=>({sets:S.sets,msgs:S.msgs.length?S.msgs:[{t:'i',x:'Commands completed successfully.'}],changes:S.changes,pick:S.dml||!prog.length||prog[prog.length-1].t!=='select'?null:S.pick,wrote:S.wrote,trace:S.flow?S.trace:null});
+ S.Z.opt={IDINS:S.Z.opt.IDINS};for(let i=0;i<prog.length;){const b=prog[i].batch,l=[];while(i<prog.length&&prog[i].batch===b)l.push(prog[i++]);const fr=frame(S,sql);fr.top=1;try{seq(S,fr,l)}catch(e){if(!(e instanceof TE))throw e;S.depth=0;S.tryd=0;S.trg=0;S.chain=[];/* the engine has already undone the transaction it was stopped in */const stop=HIT;if(stop)undoTx(S);record(S,e);if(stop){leave(S,fr,1);break}}finally{leave(S,fr,1)}}
  if(S.errs.length){const e=S.errs[0];e.partial=fin();throw e}return fin()}
 
 /* ---------- what the explorer and the plan view show ---------- */
@@ -899,4 +913,4 @@ function plan(sql,db){const p=parse(sql),s=[...p].reverse().find(x=>x.t==='selec
    else if(ix&&!auto)out.push({op:'Index Scan',on:nm,ix:ix[1],n});else out.push({op:pk?'Clustered Index Scan':'Table Scan',on:nm,n})}
   else if(/USE TEMP B-TREE FOR (.*ORDER BY)/.test(d))out.push({op:'Sort',why:'for ORDER BY'});else if(/USE TEMP B-TREE FOR GROUP BY/.test(d))out.push({op:'Hash Match (Aggregate)',why:'for GROUP BY'});else if(/USE TEMP B-TREE FOR (DISTINCT|.*UNION)/i.test(d))out.push({op:'Hash Match (Distinct)',why:'to remove duplicates'})}
  const nt=out.filter(x=>x.n!==undefined&&x.n!==null).length;if(nt>1)out.splice(out.map(x=>x.n!=null).lastIndexOf(true)+1+(out[out.map(x=>x.n!=null).lastIndexOf(true)+1]?.op==='Key Lookup'?1:0),0,{op:'Nested Loops',why:'joins the rows'});leave(S,fr);return out}
-return{run,parse,raw,catalog,objects,plan,TE}})();
+return{run,parse,raw,catalog,objects,plan,watch,TE}})();

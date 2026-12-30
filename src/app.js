@@ -25,9 +25,11 @@ let done=store.get('done',{}),drafts=store.get('drafts',{}),open=store.get('open
 let SQL=null,PDB=null;
 let SEEDED=null;/* seed once, then open copies of the finished file */
 /* a single connection: exclusive locking skips a slow file check before every statement */
-const fresh=()=>{if(!SEEDED){const d=new SQL.Database();TSQL.run(SEED,d);SEEDED=d.export();d.close()}const d=new SQL.Database(SEEDED);d.exec('PRAGMA foreign_keys=ON;PRAGMA locking_mode=EXCLUSIVE;PRAGMA journal_mode=MEMORY');return d};
+const fresh=()=>{if(!SEEDED){const d=new SQL.Database();TSQL.run(SEED,d);SEEDED=d.export();d.close()}const d=new SQL.Database(SEEDED);d.exec('PRAGMA foreign_keys=ON;PRAGMA locking_mode=EXCLUSIVE;PRAGMA journal_mode=MEMORY');TSQL.watch(SQL,d);return d};
 /* the learner writes T-SQL; TSQL checks it by SQL Server's rules and runs it on the in-browser engine */
 function exec(sql,db){const own=!db;db=db||fresh();try{return TSQL.run(sql,db)}catch(e){return{changes:0,...(e.partial||{sets:[],msgs:[]}),err:e.message}}finally{if(own)db.close()}}
+/* why the last script was stopped, if it was: Check doesn't run it again */
+const halted=r=>r&&r.err&&/so it was stopped/.test(r.err)?r.err:'';let HALT='';
 const last=r=>r.sets&&r.sets.length?r.sets[r.sets.length-1]:null;
 const KW=new Set('select from where and or not any all some in is null like between order by asc desc top percent ties offset fetch next only group having join inner left right full outer cross on as distinct case when then else end union all intersect except with insert into values update set delete create table view primary key foreign references unique check default identity drop alter add column index constraint if exists over partition within rows range unbounded preceding following current row begin commit rollback transaction tran declare truncate pivot unpivot for go apply merge using matched target source output if while break continue return try catch throw raiserror exec execute procedure proc function trigger after instead of returns returning declare set nocount xact_abort cursor open close fetch deallocate next fast_forward local rollup cube grouping sets recursive option maxrecursion include clustered nonclustered save level isolation snapshot committed uncommitted repeatable serializable read grant deny revoke role to member user schema persisted sequence json path openjson root sysname money time int bigint bit decimal numeric float varchar nvarchar char date datetime2 print'.split(' '));
 function hl(s){return s.replace(/(--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^']|'')*'?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)(\s*\()?|([@#]{1,2}\w+)|([^A-Za-z0-9_'@#\/-]+|[-\/])/g,(m,cm,st,nu,w,par,va)=>{
@@ -129,7 +131,7 @@ function compute(){
  const want=(!custom&&st.tables)||null,run=q&&ph!=='idle';
  const pre=want||touched(db,q),before=run?snap(db,[...new Set([...pre,...touched(db,q)])]):null,ob=objs(db);
  let appRes=null;if(st.stale&&!custom){try{appRes=TSQL.run(st.aq,db).sets.pop()}catch(e){}}
- let r=null;if(run)r=exec(q,db);
+ let r=null;if(run)r=exec(q,db);HALT=halted(r);
  let shown=[...new Set(want||(q?[...pre,...touched(db,q)]:[]))];if(!shown.length)shown=les.tables||touched(db,les.sol);
  const oa=objs(db).map(o=>({...o,nu:run&&!ob.some(x=>x.n===o.n&&x.d===o.d)}));
  let picks={};if(run&&(!r.wrote||r.pick)){picks=(!custom&&st.pick)?picksFrom(st.pick,db):{};const k=r.pick;if(!Object.keys(picks).length&&k&&shown.includes(k.t))try{const x=TSQL.raw(db,k.s)[0];picks={[k.t]:new Set(x?x.values.map(v=>v[0]):[])}}catch(e){}}
@@ -430,7 +432,7 @@ function qcard(q,head,foot){const t=q.top?null:TOPICS.find(x=>x.qs.includes(q)),
  <div class="edbar"><button class="btn pri" data-act="prrun">Run</button><button class="btn blue" data-act="prcheck">Check</button><span class="sp"></span><button class="btn" data-act="prhint">Hint</button><button class="btn" data-act="prexp">Expected</button><button class="btn" data-act="prsol">Solution</button></div></div>
  <div id="pfb" aria-live="polite"></div><div class="res2" id="pout"></div>
  ${foot}</section>`}
-function prRun(quiet){if(!pq||emptySQL()||noEngine('prrun'))return;const v=$('#ta').value;const o=$('#pout');const db=fresh();let r;try{r=exec(v,db);let chk='';
+function prRun(quiet){if(!pq||emptySQL()||noEngine('prrun'))return;const v=$('#ta').value;const o=$('#pout');const db=fresh();let r;try{r=exec(v,db);HALT=halted(r);let chk='';
   if(!r.err&&(pq.verify||pq.vt))try{const x=pq.verify?TSQL.raw(db,pq.verify)[0]:last(TSQL.run(pq.vt,db));if(x)chk=`<p class="meta">What the checker looks at</p>`+setHTML(x)}catch(e){chk=`<div class="rerr"><b>The test that uses your code failed.</b><br>${errHTML(e.message,v)}</div>`}
   o.innerHTML=(r.err?`<div class="rerr">${errHTML(r.err,v)}</div>`:'')+r.sets.map((s,i)=>`<p class="meta">${r.sets.length>1?`Result ${i+1} · `:''}${s.values.length} rows</p>${setHTML(s)}`).join('')+(!r.sets.length&&!r.err?`<div class="rok">${r.changes?`OK · ${r.changes} row(s) affected`:'Commands completed successfully.'}</div>`:'')+(msgList(r).some(m=>m.t!=='i')?msgHTML(msgList(r)):'')+chk;if(quiet!==true)ranFx(o)}finally{db.close()}}
 function setTa(v,sel){const ta=$('#ta');if(!ta)return;ta.value=v;sync(ta);ta.focus();ta.setSelectionRange(0,0);if(sel)ta.scrollIntoView({block:'nearest'})}
@@ -502,7 +504,7 @@ document.addEventListener('click',e=>{
  if(a==='next')setStep(si+1);else if(a==='prev')setStep(si-1);
  else if(a==='run')runCustom();
  else if(a==='reset'){custom=null;renderStage()}
- else if(a==='check'){if(emptySQL()||noEngine('check'))return;runCustom(true);const r=check(les,$('#ta').value);const f=$('#fb');
+ else if(a==='check'){if(emptySQL()||noEngine('check'))return;runCustom(true);const r=HALT?{ok:0,m:errHTML(HALT,'')}:check(les,$('#ta').value);const f=$('#fb');
   if(r.ok){const first=!done[les.id];keep('done',done,les.id,1);$('#side').innerHTML=sideHTML();const n=L[L.indexOf(les)+1];
    f.innerHTML=`<div class="ok"><b>Correct!</b> ${n?`<a href="${hashFor(n,0)}">Next lesson: ${esc(n.t)} →</a>`:'You finished the whole course.'}</div>`;toast(first?'Lesson complete':'Correct')}
   else f.innerHTML=`<div class="no"><b>Not yet.</b> ${r.m}</div>`;
@@ -512,10 +514,10 @@ document.addEventListener('click',e=>{
  else if(a==='usesol'){const ta=$('#ta');ta.value=fmtSql(les.sol);ta.dispatchEvent(new Event('input',{bubbles:true}))}
  else if(a==='expect'){if(noEngine('expect'))return;const r=resultOf(les.sol,les);$('#fb').innerHTML=`<div class="hn"><b>Expected output</b>${les.verify?' (the table after your statements)':''}${les.ord?', in this order':', in any order'}. Column names don't have to match.<div style="margin-top:8px;background:var(--bg);border-radius:8px">${tblHTML(r)}</div></div>`}
  else if(a==='copy')navigator.clipboard?.writeText(b.dataset.t).then(()=>toast('Copied'),()=>toast('Copy was blocked: select the text instead'));
- else if(a==='engine'){ENG='load';PEND=null;go();loadEngine(0)}
+ else if(a==='engine')retry();
  else if(a==='prun')prun();
  else if(a==='prrun')prRun();
- else if(a==='prcheck'){if(emptySQL()||noEngine('prcheck'))return;prRun(true);const r=check(pq,$('#ta').value);const f=$('#pfb');
+ else if(a==='prcheck'){if(emptySQL()||noEngine('prcheck'))return;prRun(true);const r=HALT?{ok:0,m:errHTML(HALT,'')}:check(pq,$('#ta').value);const f=$('#pfb');
   if(r.ok){const first=!pdone[pq.id];keep('pdone',pdone,pq.id,1);const SET=pq.top?TOPQ:PALL;const nx=SET.find(x=>!pdone[x.id]);
    const more=nx?`<a href="#practice/${nx.id}">Next unsolved question →</a>`:'You solved every question in this set.';
    if(pday){const was=days[pday];keep('days',days,pday,1);$('#strk').innerHTML=strkHTML(pday);const s=streak(pday);f.innerHTML=`<div class="ok"><b>Correct!</b> ${s>1?`That’s ${s} days in a row.`:'Day one of your streak.'} A new question appears tomorrow. ${more}</div>`;toast(was?'Correct':'Done for today');ranFx(f);return}
@@ -545,21 +547,24 @@ window.SQLFG={PALL,TOPQ,resultOf,dailyQ,streak,get q(){return pq}};
 playIcon();go();
 
 /* ---------- engine ---------- */
-/* a public server, then our own copy for networks that block it, then two more; a silent server gets 6 seconds */
-const SRCS=['https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js','/vendor/sql-asm-1.10.3.js','https://unpkg.com/sql.js@1.10.3/dist/sql-asm.js','https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js'];
-let started=false;
-function engineReady(){if(started)return;started=true;initSqlJs().then(S=>{SQL=S;ENG='ok';PDB=fresh();const p=PEND;PEND=null;
+/* SQLite as WebAssembly: a public server first, then our own copy for networks that block it. Browsers without WebAssembly
+   get the slower plain JavaScript version of the same engine. A server that stays silent gets 6 seconds. */
+const NPM='https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/',WASM=[NPM+'sql-wasm-inline.js','/vendor/sql-wasm-1.17.0.js','https://unpkg.com/sql.js@1.17.0/dist/sql-wasm-inline.js'],PLAINJS=['/vendor/sql-asm-1.17.0.js',NPM+'sql-asm.js'];
+let started=false,LIST=typeof WebAssembly==='object'?WASM:PLAINJS;
+const engFail=()=>{started=false;if(LIST===WASM){LIST=PLAINJS;try{delete window.initSqlJs}catch(e){}window.initSqlJs=undefined;loadEngine(0)}else{ENG='fail';PEND=null;go()}};
+function engineReady(){if(started)return;started=true;initSqlJs({useOldExtensionFunctions:false}).then(S=>{SQL=S;ENG='ok';PDB=fresh();const p=PEND;PEND=null;
   const t=$('#ta'),v=t&&t.value;go();/* keep what was typed while waiting */
   if(v&&$('#ta')&&view!=='learn'){$('#ta').value=v;sync($('#ta'))}
-  if(p&&p.h===location.hash)document.querySelector(`[data-act=${p.a}]`)?.click()}).catch(()=>{started=false;ENG='fail';go()})}
-function loadEngine(k){if(started||k>=SRCS.length)return;
- const sc=document.createElement('script');let moved=false;const next=()=>{if(moved)return;moved=true;if(k+1<SRCS.length)loadEngine(k+1)};
- const slow=setTimeout(next,6000);sc.src=SRCS[k];
- sc.onerror=()=>{clearTimeout(slow);sc.remove();const last=k+1>=SRCS.length;next();if(last&&!started)setTimeout(()=>{if(!started){ENG='fail';PEND=null;go()}},0)};
- sc.onload=()=>{clearTimeout(slow);if(typeof initSqlJs==='function')engineReady();else sc.onerror()};
+  if(p&&p.h===location.hash)document.querySelector(`[data-act=${p.a}]`)?.click()}).catch(e=>{if(SQL)throw e;engFail()})}
+function loadEngine(k){const L0=LIST;if(started||k>=L0.length)return;
+ const sc=document.createElement('script');let moved=false;const next=()=>{if(moved||LIST!==L0)return;moved=true;if(k+1<L0.length)loadEngine(k+1)};
+ const slow=setTimeout(next,6000);sc.src=L0[k];
+ sc.onerror=()=>{clearTimeout(slow);sc.remove();const last=k+1>=L0.length;next();if(last&&!started)setTimeout(()=>{if(!started&&LIST===L0)engFail()},0)};
+ sc.onload=()=>{clearTimeout(slow);if(LIST!==L0)return;if(typeof initSqlJs==='function')engineReady();else sc.onerror()};
  document.body.appendChild(sc)}
 loadEngine(0);
-addEventListener('online',()=>{if(ENG==='fail'){ENG='load';go();loadEngine(0)}});
+const retry=()=>{ENG='load';PEND=null;LIST=typeof WebAssembly==='object'?WASM:PLAINJS;go();loadEngine(0)};
+addEventListener('online',()=>{if(ENG==='fail')retry()});
 /* progress made in another tab shows up here too */
 addEventListener('storage',e=>{const m={'sqlfg3-done':['done',done],'sqlfg3-pdone':['pdone',pdone],'sqlfg3-days':['days',days]}[e.key];if(!m)return;keep(m[0],m[1]);$('#side').innerHTML=sideHTML();if(view==='home')go()});
 }

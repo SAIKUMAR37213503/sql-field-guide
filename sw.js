@@ -1,9 +1,9 @@
 /* Offline support. The site always asks the network first, so a new version shows up at once;
    the saved copy is used only when there is no connection, or a very slow one. */
-const CACHE = 'sqlfg-1';
-const ENGINE = 'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js';
+const CACHE = 'sqlfg-2';
+const ENGINE = 'https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/sql-wasm-inline.js';
 /* these files never change under the same address, so the saved copy is always right */
-const FIXED = ['cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com', 'fonts.gstatic.com', 'fonts.googleapis.com'];
+const FIXED = ['cdn.jsdelivr.net', 'unpkg.com', 'fonts.gstatic.com', 'fonts.googleapis.com'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

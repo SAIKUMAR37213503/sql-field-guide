@@ -1,6 +1,6 @@
 /* Writes one readable page per lesson and per cheat sheet topic, plus the two index pages and sitemap.xml.
    The text, queries and pictures come from the course files, and every result is produced by running the query,
-   so these pages always say the same as the interactive course. Started by build.py; needs sql.js 1.10.3. */
+   so these pages always say the same as the interactive course. Started by build.py; needs sql.js 1.17.0. */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..'), SITE = process.argv[2];
@@ -35,7 +35,7 @@ function short(t, n) {
 const LOGO = '<svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg>';
 
 (async () => {
-  const X = load(await require('sql.js/dist/sql-asm.js')());
+  const X = load(await require('sql.js/dist/sql-wasm.js')({ useOldExtensionFunctions: false }));
   const { L, PATH, LEVELS, TOPICS, VG, LVN, esc, hl, fmtSql } = X;
   const urls = [];
   const lessonURL = l => `/learn/${l.id}/`, topicURL = t => `/cheatsheet/${t.id}/`;

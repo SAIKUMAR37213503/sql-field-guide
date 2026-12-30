@@ -30,10 +30,12 @@ python3 build.py
 
 This joins the files in `src/` into `index.html`, then writes `learn/`, `cheatsheet/`, `site.css`, `sitemap.xml` and `robots.txt` from the
 same files, running every query to get its result. Don't edit those by hand. The pages need Node.js and, once,
-`npm install --no-save sql.js@1.10.3`. The site's address is set at the top of `build.py`.
+`npm install --no-save sql.js@1.17.0`. The site's address is set at the top of `build.py`.
 
-The browser downloads the database engine (sql.js) from a public server. `vendor/` holds an unchanged copy for networks that
-block those servers.
+The browser downloads the database engine (sql.js 1.17.0, which is SQLite 3.54.1 as WebAssembly) from a public server. `vendor/`
+holds an unchanged copy for networks that block those servers, and a plain JavaScript version for browsers without WebAssembly.
+Queries and scripts are stopped after 3 seconds. That stopwatch is tied to the SQLite version: when you upgrade the engine, update
+`WATCH` in `src/tsql.js`, or it switches itself off.
 
 ## Publish
 
