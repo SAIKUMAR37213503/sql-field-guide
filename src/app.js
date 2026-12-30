@@ -14,15 +14,18 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isNum=v=>typeof v==='number';
 const fmt=(v,d)=>v===null?'<span class="null">NULL</span>':isNum(v)&&d!=null?v.toFixed(d):isNum(v)&&!Number.isInteger(v)?esc(+v.toFixed(4)):esc(v);
-const store={get(k,d){try{const v=localStorage.getItem('sqlfg3-'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('sqlfg3-'+k,JSON.stringify(v))}catch(e){}}};
+const store={get(k,d){try{const v=localStorage.getItem('sqlfg3-'+k);if(!v)return d;const x=JSON.parse(v);return d!=null&&(x===null||typeof x!==typeof d||Array.isArray(x)!==Array.isArray(d))?d:x}catch(e){return d}},set(k,v){try{localStorage.setItem('sqlfg3-'+k,JSON.stringify(v))}catch(e){}}};
 if(store.get('lang','')!=='tsql'){/* first visit since the course moved to SQL Server: keep progress, drop old drafts */
  try{['drafts','pdraft','play'].forEach(k=>localStorage.removeItem('sqlfg3-'+k))}catch(e){}
  const d=store.get('done',{});if(d['order-by-limit']){d['order-by-top']=1;delete d['order-by-limit'];store.set('done',d)}store.set('lang','tsql')}
+/* another tab may have saved something since this one opened: add to what is stored, don't replace it */
+const keep=(k,o,id,v)=>{const c=store.get(k,o);if(c!==o)for(const x in c)if(!(x in o))o[x]=c[x];if(id!==undefined){o[id]=v;store.set(k,o)}return o};
 let pdone=store.get('pdone',{}),pdraft=store.get('pdraft',{}),pq=null;
 let done=store.get('done',{}),drafts=store.get('drafts',{}),open=store.get('open',{0:1});
 let SQL=null,PDB=null;
 let SEEDED=null;/* seed once, then open copies of the finished file */
-const fresh=()=>{if(!SEEDED){const d=new SQL.Database();TSQL.run(SEED,d);SEEDED=d.export();d.close()}const d=new SQL.Database(SEEDED);d.exec('PRAGMA foreign_keys=ON');return d};
+/* a single connection: exclusive locking skips a slow file check before every statement */
+const fresh=()=>{if(!SEEDED){const d=new SQL.Database();TSQL.run(SEED,d);SEEDED=d.export();d.close()}const d=new SQL.Database(SEEDED);d.exec('PRAGMA foreign_keys=ON;PRAGMA locking_mode=EXCLUSIVE;PRAGMA journal_mode=MEMORY');return d};
 /* the learner writes T-SQL; TSQL checks it by SQL Server's rules and runs it on the in-browser engine */
 function exec(sql,db){const own=!db;db=db||fresh();try{return TSQL.run(sql,db)}catch(e){return{changes:0,...(e.partial||{sets:[],msgs:[]}),err:e.message}}finally{if(own)db.close()}}
 const last=r=>r.sets&&r.sets.length?r.sets[r.sets.length-1]:null;
@@ -86,7 +89,7 @@ L.forEach(l=>l.steps.push({t:'Your turn',k:'practice',ph:'idle',p:''}));
 const SITE='/*SITE*/';
 let les=null,si=0,custom=null,anim=true,timer=null,view='learn';
 const Z={s:1,x:0,y:0};
-function locate(){const h=decodeURIComponent(location.hash.slice(1));if(!h||h==='home')return{view:'home'};if(h==='today'){const d=dkey();return{view:'practice',q:dailyQ(d),day:d}}if(/^playground(\/|$)/.test(h))return{view:'playground',a:h.split('/')[1]||''};
+function locate(){let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){h='home'}if(!h||h==='home')return{view:'home'};if(h==='today'){const d=dkey();return{view:'practice',q:dailyQ(d),day:d}}if(/^playground(\/|$)/.test(h))return{view:'playground',a:h.split('/')[1]||''};
  if(/^cheatsheet(\/|$)/.test(h))return{view:'cheatsheet',a:h.split('/')[1]||''};
  if(/^practice(\/|$)/.test(h)){const id=h.split('/')[1]||'';const set=id==='top'||/^top-/.test(id)?TOPQ:PALL;return{view:'practice',q:[...PALL,...TOPQ].find(x=>x.id===id)||set.find(x=>!pdone[x.id])||set[0]}}
  const h1=h.replace(/^order-by-limit/,'order-by-top'),m=h1.match(/^(.*?)(?:-(\d+))?$/);let l=L.find(x=>x.id===h1)||L.find(x=>x.id===m[1]);
@@ -381,7 +384,7 @@ function ranFx(el,btn){if(!el)return;el.classList.remove('ranfx');void el.offset
  const r=el.getBoundingClientRect(),H=innerHeight,pg=el.closest('.page');if(r.bottom<=H&&r.top>=56)return;const by=r.top<56?r.top-90:r.height<H*.55?r.bottom-H+18:r.top-H*.45;if(Math.abs(by)>4)(pg&&pg.scrollHeight>pg.clientHeight+2&&getComputedStyle(pg).overflowY!=='visible'&&pg.clientHeight<=H?pg:window).scrollBy({top:by,behavior:RM()?'auto':'smooth'})}
 const XO=new Set(['T:agents']);
 const smp=p=>p.k==='int'||p.k==='dec'||p.k==='bit'||p.k==='float'?'1':p.k==='date'||p.k==='dt'?"'2025-06-01'":"'Billing'";
-function explorer(){if(!PDB)return'<p class="empty">Loading…</p>';const o=TSQL.objects(PDB),det=(id,n,meta,body)=>`<details data-x="${esc(id)}"${XO.has(id)?' open':''}><summary>${esc(n)}${meta?`<small>${meta}</small>`:''}</summary>${body}</details>`;
+function explorer(){if(!PDB)return`<p class="empty">${ENG==='fail'?'The tables appear here once the SQL engine is downloaded.':'Loading the tables…'}</p>`;const o=TSQL.objects(PDB),det=(id,n,meta,body)=>`<details data-x="${esc(id)}"${XO.has(id)?' open':''}><summary>${esc(n)}${meta?`<small>${meta}</small>`:''}</summary>${body}</details>`;
  const b=(a,q,t)=>`<button class="btn" data-act="${a}" data-q="${esc(q)}">${t}</button>`,code=d=>b('xs',d.replace(/^\s*CREATE\b(?!\s+OR)/i,'CREATE OR ALTER'),'Show code');
  const tb=t=>det('T:'+t.n,t.n,t.rows.toLocaleString('en'),t.cols.map(c=>`<div>${c.pk?'<span class="k pk">PK</span>':c.fk?`<span class="k fk" title="points at ${esc(c.fk)}">FK</span>`:''}${esc(c.n)} <small>${esc(c.ty)}</small></div>`).join('')+t.ix.map(i=>`<div class="ixr">⚡ ${esc(i.n)}</div>`).join('')+`<p>${b('xq',`SELECT TOP 100 * FROM ${t.n};`,'Query it')}</p>`);
  const sec=(t,l)=>l.length?`<h6>${t}</h6>${l.join('')}`:'';
@@ -394,7 +397,7 @@ function playground(){const h=store.get('hist',[]);return`<div class="wrap ide">
  <div class="idm"><div class="ptool"><label>Load an example <select id="exs"><option value="">Choose…</option>${EX.map(([g,l],i)=>`<optgroup label="${esc(g)}">${l.map(([t],j)=>`<option value="${i}-${j}">${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></label><label>Recent <select id="hist"${h.length?'':' disabled'}><option value="">${h.length?'Choose…':'Nothing yet'}</option>${h.map((q,i)=>`<option value="${i}">${esc(q.replace(/\s+/g,' ').slice(0,70))}</option>`).join('')}</select></label><span class="sp"></span><button class="btn" data-act="preset">Reset database</button></div>
  <div class="sqlp big"><div class="shd"><span>SQL Server <small>T-SQL</small></span><span class="tipk"><kbd>Ctrl</kbd> <kbd>Enter</kbd> runs · select some lines to run only those</span></div><div class="edbox"><pre aria-hidden="true"><code></code></pre><textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SQL editor">${esc(store.get('play',SAMPLES[2]))}</textarea></div></div>
  <div class="runbar"><button class="btn pri" data-act="prun" id="runb">Run</button><div class="tabs2" role="tablist" id="ptabs"></div></div><div class="res2" id="pout"></div></div></div></div>`}
-function renderOut(){const r=PR,o=$('#pout'),tb=$('#ptabs');if(!o)return;if(!r){tb.innerHTML='';o.innerHTML='<div class="empty">Press Run to see the result here.</div>';return}
+function renderOut(){const r=PR,o=$('#pout'),tb=$('#ptabs');if(!o)return;if(!r){tb.innerHTML='';o.innerHTML=SQL||ENG==='load'?'<div class="empty">Press Run to see the result here.</div>':engHTML();return}
  const ms=(r.msgs||[]).filter(m=>m.t!=='r'),tabs=[['res','Results',r.sets.length||''],['msg','Messages',ms.length||''],['log','Run log',r.trace?r.trace.length:0],['plan','Plan',r.plan&&r.plan.length?r.plan.length:0]].filter(t=>t[2]!==0);if(!tabs.some(t=>t[0]===PTAB))PTAB='res';
  tb.innerHTML=tabs.map(([k,t,n])=>`<button role="tab" aria-selected="${k===PTAB}" data-act="ptab" data-k="${k}">${t}${n?` <small>${n}</small>`:''}</button>`).join('')+`<span class="sp"></span><span class="meta">${r.part?'ran the selected text · ':''}${r.auto?'ran when the page opened':`<b>Run ${r.n}</b> at ${r.at}`} · ${r.err?'stopped with an error':'finished'} in ${r.ms<1?'<1':Math.round(r.ms)} ms</span>`;
  const er=r.err?`<div class="rerr">${errHTML(r.err,r.q)}</div>`:'';
@@ -427,15 +430,21 @@ function qcard(q,head,foot){const t=q.top?null:TOPICS.find(x=>x.qs.includes(q)),
  <div class="edbar"><button class="btn pri" data-act="prrun">Run</button><button class="btn blue" data-act="prcheck">Check</button><span class="sp"></span><button class="btn" data-act="prhint">Hint</button><button class="btn" data-act="prexp">Expected</button><button class="btn" data-act="prsol">Solution</button></div></div>
  <div id="pfb" aria-live="polite"></div><div class="res2" id="pout"></div>
  ${foot}</section>`}
-function prRun(quiet){if(!SQL||!pq)return;const v=$('#ta').value;if(!v.trim())return;const o=$('#pout');const db=fresh();let r;try{r=exec(v,db);let chk='';
+function prRun(quiet){if(!pq||emptySQL()||noEngine('prrun'))return;const v=$('#ta').value;const o=$('#pout');const db=fresh();let r;try{r=exec(v,db);let chk='';
   if(!r.err&&(pq.verify||pq.vt))try{const x=pq.verify?TSQL.raw(db,pq.verify)[0]:last(TSQL.run(pq.vt,db));if(x)chk=`<p class="meta">What the checker looks at</p>`+setHTML(x)}catch(e){chk=`<div class="rerr"><b>The test that uses your code failed.</b><br>${errHTML(e.message,v)}</div>`}
   o.innerHTML=(r.err?`<div class="rerr">${errHTML(r.err,v)}</div>`:'')+r.sets.map((s,i)=>`<p class="meta">${r.sets.length>1?`Result ${i+1} · `:''}${s.values.length} rows</p>${setHTML(s)}`).join('')+(!r.sets.length&&!r.err?`<div class="rok">${r.changes?`OK · ${r.changes} row(s) affected`:'Commands completed successfully.'}</div>`:'')+(msgList(r).some(m=>m.t!=='i')?msgHTML(msgList(r)):'')+chk;if(quiet!==true)ranFx(o)}finally{db.close()}}
 function setTa(v,sel){const ta=$('#ta');if(!ta)return;ta.value=v;sync(ta);ta.focus();ta.setSelectionRange(0,0);if(sel)ta.scrollIntoView({block:'nearest'})}
-function prun(auto){const ta=$('#ta');if(!SQL||!ta)return;store.set('play',ta.value);const sel=ta.value.slice(ta.selectionStart,ta.selectionEnd).trim(),part=sel.length>5&&sel.length<ta.value.trim().length,code=part?sel:ta.value;if(!code.trim())return;
+function prun(auto){const ta=$('#ta');if(!ta||emptySQL()||noEngine('prun'))return;store.set('play',ta.value);const sel=ta.value.slice(ta.selectionStart,ta.selectionEnd).trim(),part=sel.length>5&&sel.length<ta.value.trim().length,code=part?sel:ta.value;if(!code.trim())return;
  const t0=performance.now(),r=exec(code,PDB);r.ms=performance.now()-t0;r.q=code;r.part=part;r.auto=auto===true;if(!r.auto)PRN++;r.n=PRN;r.at=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});if(!r.err)try{r.plan=TSQL.plan(code,PDB)}catch(e){}
  PR=r;PTAB=!r.sets.length&&!r.err&&msgList(r).some(m=>m.t==='p')?'msg':'res';const h=store.get('hist',[]).filter(x=>x!==code);h.unshift(code);store.set('hist',h.slice(0,15));
  const hs=$('#hist');if(hs){hs.disabled=false;hs.innerHTML='<option value="">Choose…</option>'+h.slice(0,15).map((q,i)=>`<option value="${i}">${esc(q.replace(/\s+/g,' ').slice(0,70))}</option>`).join('')}
  for(const x of [...document.querySelectorAll('#oex details')])x.open?XO.add(x.dataset.x):XO.delete(x.dataset.x);const was=new Set([...document.querySelectorAll('#oex details')].map(d=>d.dataset.x));$('#oex').innerHTML=explorer();document.querySelectorAll('#oex details').forEach(d=>{if(!was.has(d.dataset.x))d.classList.add('fresh')});renderOut();if(!r.auto)ranFx($('#pout'),$('#runb'))}
+
+/* the engine is still downloading, or could not be downloaded: say so where the learner is looking */
+let ENG='load',PEND=null;
+const engHTML=()=>ENG==='fail'?'<div class="rerr"><b>The SQL engine could not be downloaded.</b> Check your internet connection. Some office networks block it. <button class="btn" data-act="engine" style="margin-top:8px">Try again</button></div>':'<div class="hn2" role="status">Downloading the SQL engine (first visit only)… Your query runs as soon as it’s here.</div>';
+function noEngine(a){if(SQL)return false;PEND=ENG==='load'?{a,h:location.hash}:null;const o=$('#pout')||$('#fb');if(o)o.innerHTML=engHTML();return true}
+const emptySQL=()=>{if($('#ta').value.trim())return false;toast('Write a query first');$('#ta').focus();return true};
 
 /* ---------- router ---------- */
 function go(){
@@ -451,7 +460,7 @@ function go(){
  const changed=les!==loc.l;les=loc.l;si=loc.s;custom=null;if(changed)fitDone=false;store.set('at',les.id);
  pday=null;document.title=les.t+' · SQL Field Guide';
  $('#side').innerHTML=sideHTML();$('#side .on')?.scrollIntoView({block:'nearest'});
- if(!SQL){$('#inner').innerHTML='<p class="empty">Loading the SQL engine…</p>';renderSteps();return}
+ if(!SQL){$('#inner').innerHTML=ENG==='fail'?engHTML():'<p class="empty">Loading the SQL engine…</p>';$('#panel').innerHTML='';renderSteps();return}
  renderStage();if(!wide()&&changed)scrollTo(0,0)}
 function setStep(i){if(i<0){const p=L[L.indexOf(les)-1];if(p)location.hash=hashFor(p,p.steps.length-1);return}
  if(i>=les.steps.length){const n=L[L.indexOf(les)+1];if(n)location.hash=hashFor(n,0);else stopPlay();return}
@@ -475,7 +484,8 @@ $('#pq').addEventListener('keydown',e=>{const n=$('#pl').querySelectorAll('a').l
 $('#pl').addEventListener('click',e=>{if(e.target.closest('a'))$('#pal').close()});
 
 /* ---------- events ---------- */
-document.addEventListener('input',e=>{if(e.target.id!=='ta')return;sync(e.target);if(view==='practice'&&pq){const k=pkey(pq);if(pday)for(const x in pdraft)if(/^day-/.test(x)&&x!==k)delete pdraft[x];pdraft[k]=e.target.value;store.set('pdraft',pdraft)}if(view==='learn'&&les.steps[si].k==='practice'){drafts[les.id]=e.target.value;store.set('drafts',drafts)}});
+document.addEventListener('input',e=>{if(e.target.id!=='ta')return;sync(e.target);if(view==='practice'&&pq){const k=pkey(pq);if(pday)for(const x in pdraft)if(/^day-/.test(x)&&x!==k)delete pdraft[x];keep('pdraft',pdraft,k,e.target.value)}if(view==='learn'&&les.steps[si].k==='practice')keep('drafts',drafts,les.id,e.target.value);
+ if(view==='playground')store.set('play',e.target.value)});
 document.addEventListener('click',e=>{if(view==='learn'&&e.target.closest('[data-nx]')){e.preventDefault();setStep(si+1)}});
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPal();return}
@@ -484,7 +494,7 @@ document.addEventListener('keydown',e=>{
  if(view!=='learn'||e.target.closest('input,textarea,select,dialog')||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key==='ArrowRight'){setStep(si+1);e.preventDefault()}else if(e.key==='ArrowLeft'){setStep(si-1);e.preventDefault()}
  else if(e.key==='r'||e.key==='R')renderStage();else if(e.key==='p'||e.key==='P')togglePlay()});
-function runCustom(){if(!SQL)return;const v=$('#ta').value.trim();if(!v)return;custom=v;const pos=$('#ta').selectionStart;renderStage();const ta=$('#ta');ta.focus();ta.setSelectionRange(pos,pos);if(!wide())$('#cv').scrollIntoView({behavior:'smooth'})}
+function runCustom(quiet){if(emptySQL()||noEngine('run'))return;const v=$('#ta').value.trim();custom=v;const pos=$('#ta').selectionStart;renderStage();const ta=$('#ta');ta.focus();ta.setSelectionRange(pos,pos);if(!wide()&&quiet!==true)$('#cv').scrollIntoView({behavior:RM()?'auto':'smooth'})}
 document.addEventListener('click',e=>{
  const oc=e.target.closest('[data-oc]');if(oc){const i=+oc.dataset.oc,c=oc.parentElement;c.classList.toggle('open');open[i]=c.classList.contains('open')?1:0;oc.setAttribute('aria-expanded',!!open[i]);store.set('open',open);return}
  const sb=e.target.closest('[data-step]');if(sb){setStep(+sb.dataset.step);return}
@@ -492,21 +502,23 @@ document.addEventListener('click',e=>{
  if(a==='next')setStep(si+1);else if(a==='prev')setStep(si-1);
  else if(a==='run')runCustom();
  else if(a==='reset'){custom=null;renderStage()}
- else if(a==='check'){if(!SQL)return;runCustom();const r=check(les,$('#ta').value);const f=$('#fb');
-  if(r.ok){const first=!done[les.id];done[les.id]=1;store.set('done',done);$('#side').innerHTML=sideHTML();const n=L[L.indexOf(les)+1];
+ else if(a==='check'){if(emptySQL()||noEngine('check'))return;runCustom(true);const r=check(les,$('#ta').value);const f=$('#fb');
+  if(r.ok){const first=!done[les.id];keep('done',done,les.id,1);$('#side').innerHTML=sideHTML();const n=L[L.indexOf(les)+1];
    f.innerHTML=`<div class="ok"><b>Correct!</b> ${n?`<a href="${hashFor(n,0)}">Next lesson: ${esc(n.t)} →</a>`:'You finished the whole course.'}</div>`;toast(first?'Lesson complete':'Correct')}
-  else f.innerHTML=`<div class="no"><b>Not yet.</b> ${r.m}</div>`}
+  else f.innerHTML=`<div class="no"><b>Not yet.</b> ${r.m}</div>`;
+  if(!wide()){f.scrollIntoView({block:'center'});f.classList.remove('ranfx');void f.offsetWidth;f.classList.add('ranfx')}}
  else if(a==='hint')$('#fb').innerHTML=`<div class="hn"><b>Hint:</b> ${les.h}</div>`;
  else if(a==='sol')$('#fb').innerHTML=`<div class="hn"><b>One solution</b><pre>${hl(fmtSql(les.sol))}</pre><button class="btn" data-act="usesol" style="margin-top:8px">Put in editor</button></div>`;
  else if(a==='usesol'){const ta=$('#ta');ta.value=fmtSql(les.sol);ta.dispatchEvent(new Event('input',{bubbles:true}))}
- else if(a==='expect'){if(!SQL)return;const r=resultOf(les.sol,les);$('#fb').innerHTML=`<div class="hn"><b>Expected output</b>${les.verify?' (the table after your statements)':''}${les.ord?', in this order':', in any order'}. Column names don't have to match.<div style="margin-top:8px;background:var(--bg);border-radius:8px">${tblHTML(r)}</div></div>`}
+ else if(a==='expect'){if(noEngine('expect'))return;const r=resultOf(les.sol,les);$('#fb').innerHTML=`<div class="hn"><b>Expected output</b>${les.verify?' (the table after your statements)':''}${les.ord?', in this order':', in any order'}. Column names don't have to match.<div style="margin-top:8px;background:var(--bg);border-radius:8px">${tblHTML(r)}</div></div>`}
  else if(a==='copy')navigator.clipboard?.writeText(b.dataset.t).then(()=>toast('Copied'),()=>toast('Copy was blocked: select the text instead'));
+ else if(a==='engine'){ENG='load';PEND=null;go();loadEngine(0)}
  else if(a==='prun')prun();
  else if(a==='prrun')prRun();
- else if(a==='prcheck'){if(!SQL)return;prRun(true);const r=check(pq,$('#ta').value);const f=$('#pfb');
-  if(r.ok){const first=!pdone[pq.id];pdone[pq.id]=1;store.set('pdone',pdone);const SET=pq.top?TOPQ:PALL;const nx=SET.find(x=>!pdone[x.id]);
+ else if(a==='prcheck'){if(emptySQL()||noEngine('prcheck'))return;prRun(true);const r=check(pq,$('#ta').value);const f=$('#pfb');
+  if(r.ok){const first=!pdone[pq.id];keep('pdone',pdone,pq.id,1);const SET=pq.top?TOPQ:PALL;const nx=SET.find(x=>!pdone[x.id]);
    const more=nx?`<a href="#practice/${nx.id}">Next unsolved question →</a>`:'You solved every question in this set.';
-   if(pday){const was=days[pday];days[pday]=1;store.set('days',days);$('#strk').innerHTML=strkHTML(pday);const s=streak(pday);f.innerHTML=`<div class="ok"><b>Correct!</b> ${s>1?`That’s ${s} days in a row.`:'Day one of your streak.'} A new question appears tomorrow. ${more}</div>`;toast(was?'Correct':'Done for today');ranFx(f);return}
+   if(pday){const was=days[pday];keep('days',days,pday,1);$('#strk').innerHTML=strkHTML(pday);const s=streak(pday);f.innerHTML=`<div class="ok"><b>Correct!</b> ${s>1?`That’s ${s} days in a row.`:'Day one of your streak.'} A new question appears tomorrow. ${more}</div>`;toast(was?'Correct':'Done for today');ranFx(f);return}
    f.innerHTML=`<div class="ok"><b>Correct!</b> ${more}</div>`;toast(first?'Solved':'Correct');
    const n=SET.filter(x=>pdone[x.id]).length;const tp=$('.ptop b');if(tp)tp.textContent=`${n} / ${SET.length} solved`;const bi=$('.ptop .bar i');if(bi)bi.style.width=100*n/SET.length+'%';
    document.querySelector('.qd.cur')?.classList.add('ok')}
@@ -515,7 +527,7 @@ document.addEventListener('click',e=>{
  else if(a==='prhint')$('#pfb').innerHTML=`<div class="hn"><b>Hint:</b> ${esc(pq.h)}</div>`;
  else if(a==='prsol')$('#pfb').innerHTML=`<div class="hn"><b>One solution</b><pre>${hl(fmtSql(pq.sol))}</pre><button class="btn" data-act="prusesol" style="margin-top:8px">Put in editor</button></div>`;
  else if(a==='prusesol'){const ta=$('#ta');ta.value=fmtSql(pq.sol);ta.dispatchEvent(new Event('input',{bubbles:true}))}
- else if(a==='prexp'){if(!SQL)return;const r=resultOf(pq.sol,pq);$('#pfb').innerHTML=`<div class="hn"><b>Expected output</b>${pq.verify?' (the table after your statements)':''}${pq.ord?', in this order':', in any order'}. Column names don't have to match.<div style="margin-top:8px;background:var(--bg);border-radius:8px">${tblHTML(r)}</div></div>`}
+ else if(a==='prexp'){if(noEngine('prexp'))return;const r=resultOf(pq.sol,pq);$('#pfb').innerHTML=`<div class="hn"><b>Expected output</b>${pq.verify?' (the table after your statements)':''}${pq.ord?', in this order':', in any order'}. Column names don't have to match.<div style="margin-top:8px;background:var(--bg);border-radius:8px">${tblHTML(r)}</div></div>`}
  else if(a==='prnext'){const nx=(pq&&pq.top?TOPQ:PALL).find(x=>!pdone[x.id]);if(nx)location.hash='#practice/'+nx.id;else toast('Every question is solved')}
  else if(a==='xq'){setTa(b.dataset.q,1);prun()}else if(a==='xs')setTa(b.dataset.q,1);
  else if(a==='ptab'){PTAB=b.dataset.k;renderOut()}
@@ -533,11 +545,21 @@ window.SQLFG={PALL,TOPQ,resultOf,dailyQ,streak,get q(){return pq}};
 playIcon();go();
 
 /* ---------- engine ---------- */
-const fail=m=>{$('#inner').innerHTML=`<div class="rerr"><b>The SQL engine could not load.</b> ${esc(m)}</div>`};
-const SRCS=['https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js','https://unpkg.com/sql.js@1.10.3/dist/sql-asm.js','https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js'];
-function loadEngine(k){if(k>=SRCS.length){fail('Check your connection and reload the page.');return}
- const sc=document.createElement('script');sc.src=SRCS[k];sc.onerror=()=>{sc.remove();loadEngine(k+1)};
- sc.onload=()=>{if(typeof initSqlJs!=='function'){loadEngine(k+1);return}initSqlJs().then(S=>{SQL=S;PDB=fresh();go()}).catch(x=>fail(x.message))};
+/* a public server, then our own copy for networks that block it, then two more; a silent server gets 6 seconds */
+const SRCS=['https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js','/vendor/sql-asm-1.10.3.js','https://unpkg.com/sql.js@1.10.3/dist/sql-asm.js','https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js'];
+let started=false;
+function engineReady(){if(started)return;started=true;initSqlJs().then(S=>{SQL=S;ENG='ok';PDB=fresh();const p=PEND;PEND=null;
+  const t=$('#ta'),v=t&&t.value;go();/* keep what was typed while waiting */
+  if(v&&$('#ta')&&view!=='learn'){$('#ta').value=v;sync($('#ta'))}
+  if(p&&p.h===location.hash)document.querySelector(`[data-act=${p.a}]`)?.click()}).catch(()=>{started=false;ENG='fail';go()})}
+function loadEngine(k){if(started||k>=SRCS.length)return;
+ const sc=document.createElement('script');let moved=false;const next=()=>{if(moved)return;moved=true;if(k+1<SRCS.length)loadEngine(k+1)};
+ const slow=setTimeout(next,6000);sc.src=SRCS[k];
+ sc.onerror=()=>{clearTimeout(slow);sc.remove();const last=k+1>=SRCS.length;next();if(last&&!started)setTimeout(()=>{if(!started){ENG='fail';PEND=null;go()}},0)};
+ sc.onload=()=>{clearTimeout(slow);if(typeof initSqlJs==='function')engineReady();else sc.onerror()};
  document.body.appendChild(sc)}
 loadEngine(0);
+addEventListener('online',()=>{if(ENG==='fail'){ENG='load';go();loadEngine(0)}});
+/* progress made in another tab shows up here too */
+addEventListener('storage',e=>{const m={'sqlfg3-done':['done',done],'sqlfg3-pdone':['pdone',pdone],'sqlfg3-days':['days',days]}[e.key];if(!m)return;keep(m[0],m[1]);$('#side').innerHTML=sideHTML();if(view==='home')go()});
 }

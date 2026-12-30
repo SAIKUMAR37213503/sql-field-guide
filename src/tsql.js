@@ -19,6 +19,7 @@ function lex(s){const T=[];let i=0,ln=1,b0=0,m=0;const n=s.length;const push=o=>
   if(c==='/'&&s[i+1]==='*'){let e=i+2;for(let d=1;d;){const a=s.indexOf('/*',e),z=s.indexOf('*/',e);if(z<0)throw new TE(113,ln,"Missing end comment mark '*/'.");if(a>=0&&a<z){d++;e=a+2}else{d--;e=z+(d?2:0)}}ln+=s.slice(i,e).split('\n').length-1;i=e+2;continue}
   if(c==="'"||(/[Nn]/.test(c)&&s[i+1]==="'")){const l0=ln;let j=i+(c==="'"?1:2),v='';for(;;){if(j>=n)throw new TE(105,l0,`Unclosed quotation mark after the character string '${v.slice(0,60)}'.`);if(s[j]==="'"){if(s[j+1]==="'"){v+="'";j+=2;continue}break}if(s[j]==='\n')ln++;v+=s[j++]}i=j+1;push({k:'str',v,ln:l0});continue}
   if(c==='['||c==='"'){const q=c==='['?']':'"';let j=i+1,v='';for(;;){if(j>=n)throw new TE(105,ln,`Unclosed quotation mark after the character string '${v.slice(0,60)}'.`);if(s[j]===q){if(s[j+1]===q){v+=q;j+=2;continue}break}v+=s[j++]}i=j+1;push({k:'id',v,q:1,u:''});continue}
+  if(/^0x[0-9a-f]*/i.test(s.slice(i,i+3))&&c==='0')throw na('Binary values such as 0x1F',ln);
   if(/\d/.test(c)||(c==='.'&&/\d/.test(s[i+1]||''))){const m=/^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(s.slice(i));i+=m[0].length;push({k:'num',v:m[0]});continue}
   if(/[A-Za-z_@#\u00C0-\uD7FF]/.test(c)&&!/[‘’“”]/.test(c)){let j=i+1;while(j<n&&/[\w@#$\u00C0-\uD7FF]/.test(s[j])&&!/[‘’“”]/.test(s[j]))j++;const v=s.slice(i,j);
    if(/^go$/i.test(v)&&/(^|\n)[ \t]*$/.test(s.slice(0,i))&&/^[ \t]*(\r?\n|$)/.test(s.slice(j)))push({k:'op',v:';',go:1});else if(/^go$/i.test(v)&&/(^|\n)[ \t]*$/.test(s.slice(0,i))&&/^[ \t]+\d+[ \t]*(\r?\n|$)/.test(s.slice(j))){const g=/^[ \t]+(\d+)/.exec(s.slice(j));push({k:'op',v:';',go:Math.min(+g[1],50)});j+=g[0].length}else push({k:v[0]==='@'?'var':'id',v,u:v.toUpperCase()});i=j;continue}
@@ -53,9 +54,9 @@ function parse(sql,mode){const T=lex(sql);let p=0;
    if(isK('LIKE',d)){p+=d+1;const b=add();let esc=null;if(K('ESCAPE'))esc=add();a={t:'like',e:a,p:b,esc,neg,tk:t};continue}
    if(isK('BETWEEN',d)){p+=d+1;const x=add();needK('AND');const y=add();a={t:'between',e:a,x,y,neg,tk:t};continue}
    return a}}
- function add(){let a=mul();for(;;){const t=at();if(t&&t.k==='op'&&['+','-','&'].includes(t.v)||t&&t.k==='op'&&t.v==='|'&&!isO('|',1)){p++;a={t:'bin',op:t.v,a,b:mul(),tk:t}}else return a}}
+ function add(){let a=mul();for(;;){const t=at();if(t&&t.k==='op'&&['+','-','&','^'].includes(t.v)||t&&t.k==='op'&&t.v==='|'&&!isO('|',1)){p++;a={t:'bin',op:t.v,a,b:mul(),tk:t}}else return a}}
  function mul(){let a=un();for(;;){const t=at();if(t&&t.k==='op'&&['*','/','%'].includes(t.v)){p++;a={t:'bin',op:t.v,a,b:un(),tk:t}}else return a}}
- function un(){const t=at();if(t&&t.k==='op'&&(t.v==='-'||t.v==='+')){p++;return{t:'un',op:t.v,e:un(),tk:t}}let e=prim();while(K('COLLATE'))ident();return e}
+ function un(){const t=at();if(t&&t.k==='op'&&(t.v==='-'||t.v==='+')){p++;return{t:'un',op:t.v,e:un(),tk:t}}if(t&&t.k==='op'&&t.v==='~'){p++;return{t:'bin',op:'-',a:{t:'un',op:'-',e:un(),tk:t},b:{t:'num',v:'1',tk:t},tk:t}}let e=prim();while(K('COLLATE')){const w=ident();if(/_CS_|_BIN/i.test(w))e={t:'coll',e,tk:t}}return e}
  const FNK=new Set(['LEFT','RIGHT','COALESCE','NULLIF','CONVERT','TRY_CONVERT']);
  function prim(){const t=at();if(!t)throw near();
   if(t.k==='num'){p++;return{t:'num',v:t.v,tk:t}}if(t.k==='str'){p++;return{t:'str',v:t.v,tk:t}}if(t.k==='var'){p++;return{t:'var',n:t.v,tk:t}}
@@ -81,13 +82,14 @@ function parse(sql,mode){const T=lex(sql);let p=0;
    if(K('BETWEEN')){const x=b();needK('AND');o.fr=`${u} BETWEEN ${x} AND ${b()}`}else o.fr=u+' '+b();if(!o.ord)throw new TE(10756,t.ln,'Window frame with ROWS or RANGE must have an ORDER BY clause.')}
   needO(')');return o}
  /* SELECT */
- function withs(){const c=[];if(!isK('WITH'))return c;p++;do{const t=at();const n=ident();let cols=null;if(O('(')){cols=list(ident);needO(')')}needK('AS');needO('(');const q=query();needO(')');c.push({n,cols,q,ln:t.ln})}while(O(','));return c}
+ let curW=[];
+ function withs(){const c=[];if(!isK('WITH'))return c;p++;do{const t=at();const n=ident();let cols=null;if(O('(')){cols=list(ident);needO(')')}needK('AS');needO('(');const q=query();needO(')');c.push({n,cols,q,ln:t.ln})}while(O(','));curW=c;return c}
  function query(){const q={t:'query',b:setop(),ln:at(-1).ln};
   if(K('ORDER')){needK('BY');q.ord=list(ord);if(isK('OFFSET')){const t=at();p++;q.offT=t;q.off=add();if(!K('ROWS')&&!K('ROW'))throw near(at());if(K('FETCH')){if(!K('NEXT')&&!K('FIRST'))throw near(at());q.fet=isK('ROWS')||isK('ROW')?{t:'num',v:'1'}:add();if(!K('ROWS')&&!K('ROW'))throw near(at());needK('ONLY')}}
    else if(isK('FETCH')){throw new TE(153,at().ln,'Invalid usage of the option NEXT in the FETCH statement.')}}
   if(isK('FOR')&&isK('JSON',1)){const t=at();p+=2;const j={m:K('PATH')?'PATH':(needK('AUTO'),'AUTO'),ln:t.ln};while(O(',')){if(K('ROOT')){j.root='root';if(O('(')){j.root=at().v;p++;needO(')')}}else if(K('INCLUDE_NULL_VALUES'))j.nl=1;else{needK('WITHOUT_ARRAY_WRAPPER');j.one=1}}q.json=j}
   if(isK('FOR')&&isK('XML',1)){const t=at();p+=2;if(isK('PATH')&&isO('(',1)&&at(2)&&at(2).k==='str'&&at(2).v===''){p+=4;q.xml=1}else throw na('FOR XML (except PATH(\'\'))',t.ln)}
-  if(K('OPTION')){needO('(');let d=1;while(d&&at()){if(isO('('))d++;if(isO(')'))d--;p++}}
+  if(K('OPTION')){needO('(');let d=1;while(d&&at()){if(d===1&&isK('MAXRECURSION')&&at(1)&&at(1).k==='num'){const m=+at(1).v;if(m>32767)throw new TE(310,at().ln,`The value ${m} specified for the MAXRECURSION option exceeds the allowed maximum of 32767.`);curW.forEach(c=>{c.mx=m})}if(isO('('))d++;if(isO(')'))d--;p++}}
   return q}
  function setop(){let a=setand();for(;;){const t=at();if(isK('UNION')){p++;const all=!!K('ALL');a={t:'set',op:all?'UNION ALL':'UNION',a,b:setand(),ln:t.ln}}else if(isK('EXCEPT')){p++;a={t:'set',op:'EXCEPT',a,b:setand(),ln:t.ln}}else return a}}
  function setand(){let a=core();for(let t;t=K('INTERSECT');)a={t:'set',op:'INTERSECT',a,b:core(),ln:t.ln};return a}
@@ -272,7 +274,7 @@ function nFmt(x,f){const m=/^([NnFfPpCcDd])(\d*)$/.exec(f);if(m){const k=m[1].to
 const jparse=j=>{try{return JSON.parse(j)}catch(e){throw X(13609,`JSON text is not properly formatted. Unexpected character is found at position ${(/position (\d+)/.exec(e.message)||[0,0])[1]}.`)}};
 const jkeys=p=>{const k=[];const r=/\.(?:"([^"]*)"|([A-Za-z_][\w$]*))|\[(\d+)\]/g;p=String(p).trim().replace(/^(lax|strict)\s+/i,'');if(p[0]!=='$')throw X(13607,`JSON path is not properly formatted. Unexpected character '${p[0]||''}' is found at position 0.`);let m;while(m=r.exec(p))k.push(m[3]!==undefined?+m[3]:m[1]??m[2]);return k};
 const jpath=(o,p)=>{for(const k of jkeys(p)){if(o===null||typeof o!=='object')return undefined;o=o[k]}return o};
-const X=(n,m)=>`@@${n}@@${m}`;
+const X=(n,m)=>`@@${n}@@${m}`;let RLN=0;
 const cvErr=(v,t)=>t==='dec'?X(8114,'Error converting data type varchar to numeric.'):X(245,`Conversion failed when converting the varchar value '${v}' to data type int.`);
 const DERR=X(241,'Conversion failed when converting date and/or time from character string.');
 const pn=(s,t)=>{const z=String(s).trim();if(z==='')return 0;if(!(t==='dec'?/^[+-]?(\d+\.?\d*|\.\d+)$/:/^[+-]?\d+$/).test(z))throw cvErr(s,t);return Number(z)};
@@ -304,6 +306,8 @@ const FN={
  __pat:(p,s)=>{if(p===null||s===null)return null;s=String(s);const a=p.startsWith('%'),z=p.endsWith('%'),c=p.slice(a?1:0,z?-1:undefined);for(let i=0;i<=(a?s.length-1:0);i++)if(FN.__like(s.slice(i),c+(z?'%':''),null))return i+1;return 0},
  __repl:(s,a,b)=>s===null||a===null||b===null?null:a===''?s:String(s).replace(new RegExp(String(a).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),()=>b),
  __right:(s,n)=>s===null||n===null?null:n<=0?'':String(s).slice(-n),__sub:(s,a,n)=>{if(s===null||a===null||n===null)return null;const e=a-1+n;return String(s).slice(Math.max(a-1,0),Math.max(e,0))},
+ /* one more round of a recursive CTE; 0 means no limit in SQL Server, but a browser needs one */
+ __rlv:(d,m)=>{if(d===0)RLN=0;if(m&&d>=m)throw X(530,`The statement terminated. The maximum recursion ${m} has been exhausted before statement completion.`);if(++RLN>200000||d>=32767)throw X(0,'This recursive query kept adding rows, so it was stopped. Check the WHERE in its second part.');return d+1},
  __rep:(s,n)=>s===null||n===null||n<0?null:String(s).repeat(n),__stuff:(s,a,n,r)=>s===null||a===null||n===null||a<1||a>String(s).length?null:String(s).slice(0,a-1)+(r??'')+String(s).slice(a-1+n),
  __rev:s=>s===null?null:[...String(s)].reverse().join(''),
  __m:(f,x,y)=>{if(x===null||(f==='pow'&&y===null))return null;const r=({ceil:Math.ceil,floor:Math.floor,sqrt:Math.sqrt,pow:Math.pow,sign:Math.sign,sq:v=>v*v,exp:Math.exp,log:Math.log,log10:Math.log10})[f](x,y);if(Number.isNaN(r)||!isFinite(r))throw X(3623,'An invalid floating point operation occurred.');return r},
@@ -361,6 +365,10 @@ function binder(cat,vars,EX={}){
  const ln=n=>n.tk?n.tk.ln:1;
  /* literal-aware conversions */
  const litOf=n=>{while(n&&n.t==='par')n=n.e;return n&&n.t==='str'?n.v:null};
+ /* SQL Server compares text without looking at case, and ignores spaces at the end. Columns carry that rule; computed text gets it here */
+ const plain=s=>/^(`[^`]+`\.)?`[^`]+`$/.test(s)||/COLLATE (NOCASE|BINARY)\)$/.test(s)||/^(NULL|-?[\d.]+)$/.test(s);
+ const ci=r=>r.ty.k==='str'&&!r.js&&!plain(r.s)?`((${r.s}) COLLATE NOCASE)`:r.s;
+ const rt=(r,n)=>{const v=litOf(n);return v!==null&&/ $/.test(v)?{...r,s:L(v.replace(/ +$/,''))}:r};
  function toDate(r,node,k){if(r.ty.k===k||r.ty.k==='null')return r.s;if(r.ty.k==='date'||r.ty.k==='dt')return`__todate(${r.s},'${k}')`;const v=litOf(node);if(v!==null){const d=pd(v);if(!d)throw new TE(241,ln(node),'Conversion failed when converting date and/or time from character string.');return L(k==='date'&&/^\s*[^ T]+\s*$/.test(v)?iso(d):k==='date'?iso(d):isoT(d))}
   if(isN(r.ty))throw new TE(206,ln(node),`Operand type clash: ${TNAME[r.ty.k]} is incompatible with ${k==='date'?'date':'datetime2'}`);return`__todate(${r.s},'${k}')`}
  function toNum(r,node,k){if(isN(r.ty)||r.ty.k==='null')return r.s;const v=litOf(node);if(v!==null){const z=v.trim();if(!(k==='int'||k==='bit'?/^[+-]?\d+$/:/^[+-]?(\d+\.?\d*|\.\d+)$/).test(z||'0'))throw k==='int'||k==='bit'?new TE(245,ln(node),`Conversion failed when converting the varchar value '${v}' to data type int.`):new TE(8114,ln(node),'Error converting data type varchar to numeric.');return z||'0'}
@@ -395,13 +403,14 @@ function binder(cat,vars,EX={}){
   case'not':{const a=cond(n.e,c);return{s:`NOT (${a.s})`,ty:B,bt:n.tk}}
   case'cmp':{const[a,b]=pair(n.a,n.b,c);return{s:`${a} ${n.op} ${b}`,ty:B,bt:n.tk}}
   case'isnull':{const a=G(n.e);return{s:`${a.s} IS ${n.neg?'NOT ':''}NULL`,ty:B,bt:n.tk}}
-  case'in':{const a=G(n.e);if(n.q){const q=genQuery(n.q,{sc:c.sc,sub:1});if(q.cols.length!==1)throw new TE(116,ln(n),'Only one expression can be specified in the select list when the subquery is not introduced with EXISTS.');return{s:`${a.s} ${n.neg?'NOT ':''}IN (${q.s})`,ty:B,bt:n.tk}}
-   const it=n.l.map(x=>[G(x),x]);let ty=unify([a,...it.map(x=>x[0])]);const f=(r,x)=>ty.k==='str'||ty.k==='unk'?(isN(r.ty)?toStr(r):r.s):coerce(r,x,ty);return{s:`${f(a,n.e)} ${n.neg?'NOT ':''}IN (${it.map(x=>f(...x)).join(', ')})`,ty:B,bt:n.tk}}
+  case'in':{const a=G(n.e);if(n.q){const q=genQuery(n.q,{sc:c.sc,sub:1});if(q.cols.length!==1)throw new TE(116,ln(n),'Only one expression can be specified in the select list when the subquery is not introduced with EXISTS.');return{s:`${ci(a)} ${n.neg?'NOT ':''}IN (${q.s})`,ty:B,bt:n.tk}}
+   const it=n.l.map(x=>[G(x),x]);let ty=unify([a,...it.map(x=>x[0])]);const f=(r,x)=>ty.k==='str'||ty.k==='unk'?(isN(r.ty)?toStr(r):rt(r,x).s):coerce(r,x,ty);const fa=f(a,n.e);return{s:`${ty.k==='str'?ci({s:fa,ty}):fa} ${n.neg?'NOT ':''}IN (${it.map(x=>f(...x)).join(', ')})`,ty:B,bt:n.tk}}
   case'between':{const[a,x]=pair(n.e,n.x,c),[a2,y]=pair(n.e,n.y,c);return{s:a===a2?`${a} ${n.neg?'NOT ':''}BETWEEN ${x} AND ${y}`:`${n.neg?'NOT ':''}(${a} >= ${x} AND ${a2} <= ${y})`,ty:B,bt:n.tk}}
   case'like':{const a=toStr(G(n.e)),b=G(n.p),e=n.esc?G(n.esc).s:null,v=litOf(n.p);if(v===null||/\[/.test(v))return{s:`${n.neg?'NOT ':''}__like(${a},${toStr(b)},${e||'NULL'})`,ty:B,bt:n.tk};return{s:`${a} ${n.neg?'NOT ':''}LIKE ${b.s}${e?' ESCAPE '+e:''}`,ty:B,bt:n.tk}}
   case'exists':return{s:`EXISTS (${genQuery(n.q,{sc:c.sc,sub:1,ex:1}).s})`,ty:B,bt:n.tk};
   case'sub':{const q=genQuery(n.q,{sc:c.sc,sub:1});if(q.cols.length!==1)throw new TE(116,ln(n),'Only one expression can be specified in the select list when the subquery is not introduced with EXISTS.');
    return{s:q.one?`(${q.s})`:`(SELECT CASE WHEN COUNT(*) > 1 THEN __multi() ELSE MIN(v) END FROM (${genQuery(n.q,{sc:c.sc,sub:1,names:['v']}).s}))`,ty:q.cols[0].ty,js:q.cols[0].js}}
+  case'coll':{const a=G(n.e);return{...a,s:`((${toStr(a)}) COLLATE BINARY)`,ty:S}}
   case'un':{const a=G(n.e);if(!isN(a.ty)&&a.ty.k!=='null'&&a.ty.k!=='unk')throw new TE(8117,ln(n),`Operand data type ${TNAME[a.ty.k]} is invalid for minus operator.`);return{s:n.op==='-'?`-${/^-/.test(a.s)?`(${a.s})`:a.s}`:a.s,ty:a.ty}}
   case'bin':return bin(n,c);
   case'case':return kase(n,c);
@@ -414,7 +423,7 @@ function binder(cat,vars,EX={}){
    const a=n.args.map((x,i)=>{if(x.t==='default')x=ps[i].def||{t:'null',tk:n.tk};return coerce(val(x,c),x,toType(ps[i].ty,badCast))});return{s:`${EX.udf(o)}(${a.join(', ')})`,ty:toType(o.ast.ret,badCast)}}}
   throw new TE(102,ln(n),`Incorrect syntax near '${n.tk?n.tk.v:n.t}'.`)}
  function pair(x,y,c){const a=val(x,c),b=val(y,c);const k=unify([a,b]).k;if(k==='date'||k==='dt'){return[toDate(a,x,k),toDate(b,y,k)]}
-  if(NUM.has(k)&&(a.ty.k==='str'||b.ty.k==='str'))return[toNum(a,x,k),toNum(b,y,k)];return[a.s,b.s]}
+  if(NUM.has(k)&&(a.ty.k==='str'||b.ty.k==='str'))return[toNum(a,x,k),toNum(b,y,k)];if(k==='str'){const p=rt(a,x),q=rt(b,y);return[plain(p.s)||plain(q.s)&&!/^NULL$/.test(q.s)?p.s:ci(p),q.s]}return[a.s,b.s]}
  function bin(n,c){const a=val(n.a,c),b=val(n.b,c),op=n.op,ka=a.ty.k,kb=b.ty.k;
   const opn=({'+':'add','-':'subtract','*':'multiply','/':'divide','%':'modulo','&':"'&'",'|':"'|'"})[op];
   if(ka==='null'||kb==='null')return{s:`(${a.s} ${op==='+'&&(ka==='str'||kb==='str')?'||':op} ${b.s})`,ty:ka==='null'?b.ty:a.ty};
@@ -425,6 +434,7 @@ function binder(cat,vars,EX={}){
    if(dk==='date')throw new TE(206,ln(n),`Operand type clash: ${da?'date':TNAME[ka]} is incompatible with ${da?TNAME[kb]:'date'}`);
    if(op!=='+'&&op!=='-')throw new TE(8117,ln(n),`Operand data type datetime is invalid for ${opn} operator.`);return{s:`__dadd('dd',${op==='-'?'-':''}${o.s},${da?a.s:b.s},'dt')`,ty:DT}}
   if(ka==='str'&&kb==='str'){if(op!=='+')throw new TE(8117,ln(n),`Operand data type varchar is invalid for ${opn} operator.`);return{s:`(${a.s} || ${b.s})`,ty:{k:'str',n:a.ty.n&&b.ty.n?a.ty.n+b.ty.n:undefined}}}
+  if(op==='^'){if(ka==='dec'||kb==='dec'||ka==='float'||kb==='float')throw new TE(402,ln(n),`The data types ${TNAME[ka]} and ${TNAME[kb]} are incompatible in the '^' operator.`);const x=toNum(a,n.a,'int'),y=toNum(b,n.b,'int');return{s:`((${x} | ${y}) - (${x} & ${y}))`,ty:I}}
   const k=ka==='str'?kb:ka;const x=toNum(a,n.a,k==='dec'||k==='float'?k:'int'),y=toNum(b,n.b,k==='dec'||k==='float'?k:'int');const ty=arith(op,ka==='str'?b.ty:a.ty,kb==='str'?a.ty:b.ty,n.a,n.b);
   if(op==='/'||op==='%'){const z=/^\(*\s*-?[\d.]*[1-9][\d.]*\s*\)*$/.test(y);const e=op==='%'&&(ty.k==='dec')?`(${x} - ${y} * CAST(${x} / ${y} AS INTEGER))`:`${x} ${op} ${y}`;return{s:z?`(${e})`:`(CASE WHEN ${y} = 0 THEN __div0() ELSE ${e} END)`,ty}}
   return{s:`(${x} ${op} ${y})`,ty}}
@@ -439,7 +449,7 @@ function binder(cat,vars,EX={}){
   const num=k==='str'||k==='unk'?(n.tr?`__tnum(${a.s},'${t.k==='int'||t.k==='bit'?'int':'dec'}')`:toNum(a,n.e,t.k==='bit'?'int':t.k)):a.s;
   if(t.k==='int')return{s:`CAST(${num} AS INTEGER)`,ty:I};if(t.k==='bit')return{s:`(CASE WHEN ${num} IS NULL THEN NULL WHEN ${num} = 0 THEN 0 ELSE 1 END)`,ty:t};if(t.k==='float')return{s:`CAST(${num} AS REAL)`,ty:F};
   return{s:`__dec(${num},${t.p},${t.s},${n.tr?1:0})`,ty:t}}
- function overOf(n,c){const o=n.over,cc={...c,inWin:1};const parts=[];if(o.part)parts.push('PARTITION BY '+o.part.map(e=>val(e,cc).s).join(', '));if(o.ord)parts.push('ORDER BY '+o.ord.map(x=>val(x.e,cc).s+x.d).join(', '));if(o.fr)parts.push(o.fr);return` OVER (${parts.join(' ')})`}
+ function overOf(n,c){const o=n.over,cc={...c,inWin:1};const parts=[];if(o.part)parts.push('PARTITION BY '+o.part.map(e=>ci(val(e,cc))).join(', '));if(o.ord)parts.push('ORDER BY '+o.ord.map(x=>ci(val(x.e,cc))+x.d).join(', '));if(o.fr)parts.push(o.fr);return` OVER (${parts.join(' ')})`}
  function fn(n,c){const F0=n.n,A=n.args,l=ln(n),isA=AGG.has(F0),isW=WIN.has(F0);
   const argc=(a,b=a)=>{if(A.length<a||A.length>b)throw a===b?new TE(174,l,`The ${F0.toLowerCase()} function requires ${a} argument(s).`):new TE(189,l,`The ${F0.toLowerCase()} function requires ${a} to ${b} arguments.`)};
   if(n.over||isW){
@@ -465,8 +475,8 @@ function binder(cat,vars,EX={}){
  function aggr(n,c,o){const F0=n.n,l=ln(n);if(n.star){if(!/^COUNT/.test(F0))throw new TE(102,l,"Incorrect syntax near '*'.");return{s:`COUNT(*)${o}`,ty:I}}
   const want=F0==='STRING_AGG'?2:1;if(n.args.length!==want)throw new TE(174,l,`The ${F0.toLowerCase()} function requires ${want} argument(s).`);
   const a=val(n.args[0],c),d=n.dis?'DISTINCT ':'',k=a.ty.k;
-  if(F0==='APPROX_COUNT_DISTINCT')return{s:`COUNT(DISTINCT ${a.s})`,ty:I};if(/^COUNT/.test(F0))return{s:`COUNT(${d}${a.s})${o}`,ty:I};if(F0==='MIN'||F0==='MAX')return{s:`${F0}(${a.s})${o}`,ty:a.ty};
-  if(F0==='STRING_AGG'){const w=n.within?` ORDER BY ${n.within.map(x=>val(x.e,c).s+x.d).join(', ')}`:'';return{s:`group_concat(${toStr(a)}, ${val(n.args[1],c).s}${w})${o}`,ty:S}}
+  if(F0==='APPROX_COUNT_DISTINCT')return{s:`COUNT(DISTINCT ${ci(a)})`,ty:I};if(/^COUNT/.test(F0))return{s:`COUNT(${d}${d?ci(a):a.s})${o}`,ty:I};if(F0==='MIN'||F0==='MAX')return{s:`${F0}(${ci(a)})${o}`,ty:a.ty};
+  if(F0==='STRING_AGG'){const w=n.within?` ORDER BY ${n.within.map(x=>ci(val(x.e,c))+x.d).join(', ')}`:'';return{s:`group_concat(${toStr(a)}, ${val(n.args[1],c).s}${w})${o}`,ty:S}}
   if(!isN(a.ty)&&k!=='unk'||k==='bit')throw new TE(8117,l,`Operand data type ${TNAME[k]} is invalid for ${F0.toLowerCase()} operator.`);
   if(F0==='SUM')return{s:`SUM(${d}${a.s})${o}`,ty:k==='dec'?{k:'dec',p:38,s:a.ty.s}:a.ty};if(F0==='AVG')return k==='int'?{s:`CAST(AVG(${d}${a.s})${o} AS INTEGER)`,ty:I}:{s:`AVG(${d}${a.s})${o}`,ty:k==='dec'?{k:'dec',p:38,s:Math.max(a.ty.s,6)}:a.ty};
   return{s:`__sd(json_group_array(${a.s})${o},'${({STDEV:'s',STDEVP:'sp',VAR:'v',VARP:'vp'})[F0]}')`,ty:F}}
@@ -537,13 +547,13 @@ function binder(cat,vars,EX={}){
   const cols=cs.map(c=>({n:c,ty:/POSITION|LENGTH|_id$|^is_/.test(c)?I:S}));return{s:virt(cols,rows),cols}}
  function addSrc(sc,r,l){if(sc.src.some(x=>x.a.toLowerCase()===r.a.toLowerCase()))throw new TE(1013,l,`The objects "${r.a}" and "${r.a}" in the FROM clause have the same exposed names. Use correlation names to distinguish them.`);sc.src.push(r)}
  function from(f,sc){switch(f.t){
-  case'table':{if(f.n.tv){const v=vars.get(f.n.n.toLowerCase());if(!v||!v.tbl)throw new TE(1087,f.ln,`Must declare the table variable "${f.n.n}".`);const t=cat.get(v.tbl.toLowerCase());addSrc(sc,{a:f.a,cols:t.cols,base:t.n},f.ln);return`${Q(t.n)} AS ${Q(f.a)}`}const k=f.n.n.toLowerCase(),ct=!f.n.sch&&ctes.get(k);if(ct){const cols=ct.cols||(ct.cols=ct.anchor());ct.used=1;addSrc(sc,{a:f.a,cols},f.ln);return`${Q(ct.n)} AS ${Q(f.a)}`}
+  case'table':{if(f.n.tv){const v=vars.get(f.n.n.toLowerCase());if(!v||!v.tbl)throw new TE(1087,f.ln,`Must declare the table variable "${f.n.n}".`);const t=cat.get(v.tbl.toLowerCase());addSrc(sc,{a:f.a,cols:t.cols,base:t.n},f.ln);return`${Q(t.n)} AS ${Q(f.a)}`}const k=f.n.n.toLowerCase(),ct=!f.n.sch&&ctes.get(k);if(ct){const cols=ct.cols||(ct.cols=ct.anchor());ct.used=1;addSrc(sc,{a:f.a,cols,cte:k},f.ln);return`${Q(ct.n)} AS ${Q(f.a)}`}
    const inf=f.n.sch&&info(f.n);if(inf){addSrc(sc,{a:f.a,cols:inf.cols},f.ln);return`${inf.s} AS ${Q(f.a)}`}
    const t=cat.get(k);if(!t||(f.n.sch&&f.n.sch.toLowerCase()!=='dbo'))throw new TE(208,f.ln,`Invalid object name '${f.n.sch?f.n.sch+'.':''}${f.n.n}'.`);if(t.virt){addSrc(sc,{a:f.a,cols:t.cols},f.ln);return`${t.virt} AS ${Q(f.a)}`}if(t.view){let v;try{v=binder(cat,new Map(),EX).view(t)}catch(e){if(e instanceof TE&&[207,208,4104].includes(e.n))throw new TE(4413,f.ln,`Could not use view or function '${t.n}' because of binding errors: ${e.m}`);throw e}addSrc(sc,{a:f.a,cols:v.cols},f.ln);return`(${v.s}) AS ${Q(f.a)}`}addSrc(sc,{a:f.a,cols:t.cols,base:t.n},f.ln);return`${Q(t.n)} AS ${Q(f.a)}`}
   case'tvf':return tvf(f,sc,null);
   case'derived':{const q=named(f.q,f.a,f.cols,{sc:sc.up,sub:1});addSrc(sc,{a:f.a,cols:q.cols},f.ln);return`(${q.s}) AS ${Q(f.a)}`}
   case'vals':{const rows=f.rows.map(r=>r.map(x=>val(x,{sc:null,pl:'select'})));if(rows.some(r=>r.length!==rows[0].length))throw new TE(10709,f.ln,'The number of columns for each row in a table value constructor must be the same.');if(rows[0].length!==f.cols.length)throw new TE(8159,f.ln,`'${f.a}' has ${rows[0].length>f.cols.length?'more':'fewer'} columns than were specified in the column list.`);
-   const cols=f.cols.map((n,i)=>({n,ty:unify(rows.map(r=>r[i]))}));addSrc(sc,{a:f.a,cols},f.ln);return`(SELECT ${f.cols.map((n,i)=>`column${i+1} AS ${Q(n)}`).join(', ')} FROM (VALUES ${rows.map(r=>`(${r.map(x=>x.s).join(', ')})`).join(', ')})) AS ${Q(f.a)}`}
+   const cols=f.cols.map((n,i)=>({n,ty:unify(rows.map(r=>r[i]))}));addSrc(sc,{a:f.a,cols},f.ln);return`(SELECT ${f.cols.map((n,i)=>`column${i+1}${cols[i].ty.k==='str'?' COLLATE NOCASE':''} AS ${Q(n)}`).join(', ')} FROM (VALUES ${rows.map(r=>`(${r.map(x=>x.s).join(', ')})`).join(', ')})) AS ${Q(f.a)}`}
   case'join':{if(/APPLY/.test(f.kind)){const l=from(f.l,sc),r=lateral(f.r,sc);return`${l} ${f.kind==='CROSS APPLY'?'CROSS JOIN':'LEFT JOIN'} ${r}${f.kind==='CROSS APPLY'?'':' ON 1'}`}const l=from(f.l,sc),r=from(f.r,sc);const on=f.on?` ON ${cond(f.on,{sc,pl:'on'}).s}`:'';return`${l} ${f.kind} ${f.r.t==='join'?`(${r})`:r}${on}`}
   case'pivot':{const t={src:[],up:null},s=from(f.s,t),all=t.src.flatMap(r=>r.cols.map(c=>({...c,r:r.a})));const used=new Set();(function w(n){if(n.t==='col')used.add(n.n.toLowerCase());kids(n).forEach(w)})(f.f);used.add(f.c.toLowerCase());
    const keep=all.filter(c=>!used.has(c.n.toLowerCase())),fc=resolve({n:f.c,tk:{ln:f.ln}},t),q=c=>`${Q(c.r)}.${Q(c.n)}`;
@@ -576,9 +586,9 @@ function binder(cat,vars,EX={}){
   if(names)r=genQuery(q,{...env,names});return{s:r.s,cols}}
  const anchorOf=b=>{while(b.t==='set')b=b.a;return b};
  const refs=(q,n)=>{let f=false;(function w(x){if(f||!x||typeof x!=='object')return;if(Array.isArray(x)){x.forEach(w);return}if(x.t==='table'&&!x.n.sch&&x.n.n.toLowerCase()===n){f=true;return}for(const k in x)if(k!=='tk'&&k!=='n')w(x[k])})(q);return f};
- function withs(w){if(!w||!w.length)return'';const out=w.map(c=>{const k=c.n.toLowerCase();if(ctes.has(k))throw new TE(239,c.ln,`Duplicate common table expression name '${c.n}' was specified.`);const rec=refs(c.q,k);const e={n:c.n,cols:null};
+ function withs(w){if(!w||!w.length)return'';const out=w.map(c=>{const k=c.n.toLowerCase();if(ctes.has(k))throw new TE(239,c.ln,`Duplicate common table expression name '${c.n}' was specified.`);const rec=refs(c.q,k);const e={n:c.n,cols:null,rec};if(rec&&!(c.q.b.t==='set'&&c.q.b.op==='UNION ALL'))throw new TE(252,c.ln,`Recursive common table expression '${c.n}' does not contain a top-level UNION ALL operator.`);const env={sc:null,sub:1,lv:rec?{k,mx:c.mx??100}:null};
    if(rec){e.anchor=()=>{const a=genBody(anchorOf(c.q.b),{sc:null,sub:1},{});return a.cols.map((x,i)=>({n:c.cols?c.cols[i]:x.n,ty:x.ty}))};ctes.set(k,e)}
-   const r=named(c.q,c.n,c.cols,{sc:null,sub:1});if(!rec){e.cols=r.cols;ctes.set(k,e)}e.cols=r.cols;return`${Q(c.n)}(${r.cols.map(x=>Q(x.n)).join(', ')}) AS (${r.s}${rec?' LIMIT 10000':''})`});
+   const r=named(c.q,c.n,c.cols,env);if(!rec){e.cols=r.cols;ctes.set(k,e)}e.cols=r.cols;return`${Q(c.n)}(${r.cols.map(x=>Q(x.n)).join(', ')}${rec?', `__lv`':''}) AS (${r.s})`});
   return`WITH RECURSIVE ${out.join(', ')} `}
 
  function genQuery(q,env){const b=q.b;
@@ -592,18 +602,18 @@ function binder(cat,vars,EX={}){
  function genBody(b,env,q){
   if(b.t==='select')return genSelect(b,env,q);
   const parts=[];(function flat(x,top){if(x.t==='set'&&!(x.par&&!top)&&(top||x.op!=='INTERSECT'||0)){flat(x.a,false);parts.push(x.op);const y=x.b;parts.push(y)}else parts.push(x)})(b,true);
-  let cols=null;const s=parts.map((x,i)=>{if(typeof x==='string')return x;const r=genBody(x,{...env,names:i?null:env.names},{});if(!cols)cols=r.cols;else if(cols.length!==r.cols.length)throw new TE(205,b.ln,'All queries combined using a UNION, INTERSECT or EXCEPT operator must have an equal number of expressions in their target lists.');else cols=cols.map((c,j)=>c.ty.k==='null'?{...c,ty:r.cols[j].ty}:c);return x.t==='set'||x.top||r.lim?`SELECT * FROM (${r.s})`:r.s}).join(' ');
+  let cols=null;const s=parts.map((x,i)=>{if(typeof x==='string')return x;const r=genBody(x,{...env,names:i?null:env.names},{});if(!cols)cols=r.cols;else if(cols.length!==r.cols.length)throw new TE(205,b.ln,'All queries combined using a UNION, INTERSECT or EXCEPT operator must have an equal number of expressions in their target lists.');else cols=cols.map((c,j)=>c.ty.k==='null'?{...c,ty:r.cols[j].ty}:c);return{x,r}}).map((o,i,all)=>{if(typeof o==='string')return o;const{x,r}=o,ps=all.filter(z=>z.r),ty=cols.map((_,j)=>unify(ps.map(z=>z.r.cols[j])));if(!env.lv&&r.cols.some((c,j)=>c.ty.k==='str'&&NUM.has(ty[j].k))){const un=cols.map((_,j)=>'u'+j),z=genBody(x,{...env,names:un},{});const nm=j=>i===0&&env.names?env.names[j]:r.cols[j].n||'(No column name)';if(i===0)cols=cols.map((c,j)=>c.ty.k==='str'&&NUM.has(ty[j].k)?{...c,ty:ty[j]}:c);return`SELECT ${r.cols.map((c,j)=>`${c.ty.k==='str'&&NUM.has(ty[j].k)?toNum({s:Q(un[j]),ty:c.ty},{t:'x'},ty[j].k):Q(un[j])} AS ${Q(nm(j))}`).join(', ')} FROM (${z.s})`}return x.t==='set'||x.top||r.lim?`SELECT * FROM (${r.s})`:r.s}).join(' ');
   let o='';if(q.ord)o=' ORDER BY '+q.ord.map(x=>{const e=x.e;let i=-1;if(e.t==='num'&&/^\d+$/.test(e.v)){i=+e.v-1;if(i<0||i>=cols.length)throw new TE(108,ln(e),`The ORDER BY position number ${e.v} is out of range of the number of items in the select list.`)}else if(e.t==='col'&&!e.q)i=cols.findIndex(c=>c.n&&c.n.toLowerCase()===e.n.toLowerCase());if(i<0){if(e.t==='col')throw new TE(207,ln(e),`Invalid column name '${e.n}'.`);throw new TE(104,ln(e),'ORDER BY items must appear in the select list if the statement contains a UNION, INTERSECT or EXCEPT operator.')}return(i+1)+x.d}).join(', ');
   return{s:s+o+limit(q,env),cols,lim:!!q.off}}
  const limit=(q,env)=>q.off?` LIMIT ${q.fet?toNum(val(q.fet,{sc:env.sc,pl:'select'}),q.fet,'int'):-1} OFFSET ${toNum(val(q.off,{sc:env.sc,pl:'select'}),q.off,'int')}`:'';
  function genSets(s,env,q){const ord=q.ord||[],n=s.items.length;const oe=e=>{if(e.t==='num'&&/^\d+$/.test(e.v))return(s.items[+e.v-1]||{}).e||e;if(e.t==='col'&&!e.q){const h=s.items.find(i=>i.as&&i.as.toLowerCase()===e.n.toLowerCase());if(h)return h.e}return e};
-  const items=[...s.items,...ord.map((o,i)=>({e:oe(o.e),as:'o'+i,tk:o.e.tk}))],names=items.map((_,i)=>'c'+i);const parts=s.sets.map(g=>genSelect({...s,sets:null,gon:g,top:null,dis:0,into:null,items},{...env,names},{}));const cols=parts[0].cols.slice(0,n);const nm=i=>env.names?env.names[i]:cols[i].n;
-  let lim=limit(q,env);if(s.top)lim=` LIMIT ${toNum(val(s.top,{sc:env.sc,pl:'select'}),s.top,'int')}`;return{s:`SELECT ${s.dis?'DISTINCT ':''}${cols.map((c,i)=>`c${i} AS ${Q(nm(i)||'(No column name)')}`).join(', ')} FROM (${parts.map(p=>p.s).join(' UNION ALL ')})${ord.length?' ORDER BY '+ord.map((o,i)=>`c${n+i}${o.d}`).join(', '):''}${lim}`,cols,lim:!!lim}}
+  const items=[...s.items,...ord.map((o,i)=>({e:oe(o.e),as:'o'+i,tk:o.e.tk}))],names=items.map((_,i)=>'c'+i);const parts=s.sets.map(g=>genSelect({...s,sets:null,gon:g,top:null,dis:0,into:null,items},{...env,names,lv:null},{}));const cols=parts[0].cols.slice(0,n);const nm=i=>env.names?env.names[i]:cols[i].n;
+  let lim=limit(q,env);if(s.top)lim=` LIMIT ${toNum(val(s.top,{sc:env.sc,pl:'select'}),s.top,'int')}`;return{s:`SELECT ${s.dis?'DISTINCT ':''}${cols.map((c,i)=>`c${i} AS ${Q(nm(i)||'(No column name)')}`).join(', ')}${env.lv?', 0 AS `__lv`':''} FROM (${parts.map(p=>p.s).join(' UNION ALL ')})${ord.length?' ORDER BY '+ord.map((o,i)=>`c${n+i}${o.d}`).join(', '):''}${lim}`,cols,lim:!!lim}}
  function genSelect(s,env,q){if(s.sets)return genSets(s,env,q);const sc={src:[],up:env.sc};let gnull=null;
   const fr=s.from?` FROM ${s.from.map(f=>from(f,sc)).join(', ')}`:'';
   const wh=s.where?` WHERE ${cond(s.where,{sc,pl:'where'}).s}`:'';
   let grp=null,gb='';if(s.group||s.having||s.items.some(i=>i.e&&hasAgg(i.e))||(q.ord||[]).some(o=>hasAgg(o.e))){grp=new Set();
-   if(s.group){const g=s.group.map(e=>{if(e.t==='num'||e.t==='str')throw new TE(164,ln(e),'Each GROUP BY expression must contain at least one column that is not an outer reference.');const r=val(e,{sc,pl:'group'});grp.add(r.s.toLowerCase());grp.add(r.s.toLowerCase().replace(/^\((.*)\)$/,'$1'));return r.s});if(s.gon){gnull=new Set();g.forEach((x,i)=>{if(!s.gon.includes(i)){gnull.add(x.toLowerCase());gnull.add(x.toLowerCase().replace(/^\((.*)\)$/,'$1'))}});const on=g.filter((_,i)=>s.gon.includes(i));gb=on.length?' GROUP BY '+on.join(', '):''}else gb=' GROUP BY '+g.join(', ')}}
+   if(s.group){const gc=[],g=s.group.map(e=>{if(e.t==='num'||e.t==='str')throw new TE(164,ln(e),'Each GROUP BY expression must contain at least one column that is not an outer reference.');const r=val(e,{sc,pl:'group'});grp.add(r.s.toLowerCase());grp.add(r.s.toLowerCase().replace(/^\((.*)\)$/,'$1'));gc.push(ci(r));return r.s});if(s.gon){gnull=new Set();g.forEach((x,i)=>{if(!s.gon.includes(i)){gnull.add(x.toLowerCase());gnull.add(x.toLowerCase().replace(/^\((.*)\)$/,'$1'))}});const on=gc.filter((_,i)=>s.gon.includes(i));gb=on.length?' GROUP BY '+on.join(', '):''}else gb=' GROUP BY '+gc.join(', ')}}
   const gx=s.gon?{gnull,gsets:1}:{};
   const cols=[],its=[];const put=(r,n)=>{cols.push({n,ty:r.ty,js:r.js});its.push(r)};
   for(const it of s.items){if(it.star){const rs=it.q?sc.src.filter(r=>r.a.toLowerCase()===it.q.toLowerCase()):sc.src;if(!rs.length){if(it.q)throw new TE(107,it.tk.ln,`The column prefix '${it.q}' does not match with a table name or alias name used in the query.`);throw new TE(263,it.tk.ln,'Must specify table to select from.')}
@@ -613,13 +623,15 @@ function binder(cat,vars,EX={}){
   const ordx=(q.ord||[]).map(o=>{let e=o.e;
    if(e.t==='num'&&/^\d+$/.test(e.v)){const i=+e.v;if(i<1||i>cols.length)throw new TE(108,ln(e),`The ORDER BY position number ${e.v} is out of range of the number of items in the select list.`);return{s:String(i),x:its[i-1].s,d:o.d}}
    if(e.t==='col'&&!e.q){const h=cols.map((c,i)=>c.n&&c.n.toLowerCase()===e.n.toLowerCase()?i:-1).filter(i=>i>=0);if(new Set(h.map(i=>its[i].s)).size>1)throw new TE(209,ln(e),`Ambiguous column name '${e.n}'.`);if(h.length)return{s:String(h[0]+1),x:its[h[0]].s,d:o.d}}
-   const r=val(e,{sc,pl:'order',grp});const k=its.findIndex(x=>x.s.toLowerCase()===r.s.toLowerCase());if(s.dis&&k<0)throw new TE(145,ln(e),'ORDER BY items must appear in the select list if SELECT DISTINCT is specified.');return{s:k>=0?String(k+1):r.s,x:r.s,d:o.d}});
+   const r=val(e,{sc,pl:'order',grp});const k=its.findIndex(x=>x.s.toLowerCase()===r.s.toLowerCase());if(s.dis&&k<0)throw new TE(145,ln(e),'ORDER BY items must appear in the select list if SELECT DISTINCT is specified.');return{s:k>=0?String(k+1):ci(r),x:r.s,d:o.d}});
   const ob=ordx.length?' ORDER BY '+ordx.map(o=>o.s+o.d).join(', '):'';
   let lim=limit(q,env);if(s.top){const n=toNum(val(s.top,{sc:env.sc,pl:'select'}),s.top,'int');if(s.ties){if(!ordx.length)throw new TE(1062,s.ln,'The TOP N WITH TIES clause is not allowed without a corresponding ORDER BY clause.');
     lim=` LIMIT (SELECT COUNT(*) FROM (SELECT RANK() OVER (ORDER BY ${ordx.map((o,i)=>`o${i}${o.d}`).join(', ')}) AS r FROM (SELECT ${ordx.map((o,i)=>`${o.x} AS o${i}`).join(', ')}${fr}${wh}${gb}${hv})) WHERE r <= ${n})`}
    else lim=s.pct?` LIMIT (SELECT CAST(__m('ceil',COUNT(*) * ${n} / 100.0,NULL) AS INTEGER) FROM (SELECT 1${fr}${wh}${gb}${hv}))`:` LIMIT ${n}`}
   const nm=i=>env.names?env.names[i]:cols[i].n;
-  return{s:`SELECT ${s.dis?'DISTINCT ':''}${its.map((r,i)=>`${r.s} AS ${Q(nm(i)||'(No column name)')}`).join(', ')}${fr}${wh}${gb}${hv}${ob}${lim}`,cols,lim:!!lim,one:!!(grp&&!s.group)||(s.top&&s.top.t==='num'&&+s.top.v===1&&!s.ties)||(s.top&&s.top.t==='par'&&s.top.e.v==='1'&&!s.ties)||!s.from,
+  /* a recursive CTE carries the number of rounds in a hidden column, so it stops at MAXRECURSION like SQL Server */
+  const self=env.lv&&sc.src.find(r=>r.cte===env.lv.k),lv=env.lv?`, ${self?`__rlv(${Q(self.a)}.\`__lv\`, ${env.lv.mx})`:0} AS \`__lv\``:'';
+  return{s:`SELECT ${s.dis?'DISTINCT ':''}${its.map((r,i)=>`${ci(r)} AS ${Q(nm(i)||'(No column name)')}`).join(', ')}${lv}${fr}${wh}${gb}${hv}${ob}${lim}`,cols,lim:!!lim,one:!!(grp&&!s.group)||(s.top&&s.top.t==='num'&&+s.top.v===1&&!s.ties)||(s.top&&s.top.t==='par'&&s.top.e.v==='1'&&!s.ties)||!s.from,
    pk:s.from&&s.from.length===1&&s.from[0].t==='table'&&sc.src[0].base?{t:sc.src[0].base,s:`SELECT ${Q(sc.src[0].a)}.rowid${fr}${wh}${grp||s.dis?'':(ordx.length?' ORDER BY '+ordx.map(o=>o.x+o.d).join(', '):'')+lim}`}:null}}
 
  /* INSERT / UPDATE / DELETE */
@@ -701,7 +713,7 @@ function delObj(db,k,n){db.run('DELETE FROM __obj WHERE k=? AND n=?',[k,n.toLowe
 
 /* ---------- user-defined functions, called from inside queries ---------- */
 let UN=0,DEPTH=0;
-const newS=(db,q)=>({db,Z:ses(db),sets:[],msgs:[],errs:[],changes:0,rc:0,lerr:0,fs:-1,pick:null,wrote:false,trace:[],steps:0,depth:0,tryd:0,trg:0,chain:[],err:null,flow:false,quiet:q});
+const newS=(db,q)=>({db,Z:ses(db),sets:[],msgs:[],errs:[],changes:0,rc:0,lerr:0,fs:-1,pick:null,wrote:false,trace:[],steps:0,t0:performance.now(),depth:0,tryd:0,trg:0,chain:[],err:null,flow:false,quiet:q});
 function armUdf(db,o){const z=ses(db);let nm=z.udf.get(o.def);if(nm)return nm;nm='__u'+(++UN);z.udf.set(o.def,nm);const f=(...a)=>{try{return callFn(db,o,a)}catch(e){throw e instanceof TE?X(e.n,e.m):e}};Object.defineProperty(f,'length',{value:o.ast.ps.length});db.create_function(nm,f);return nm}
 function callFn(db,o,a){if(++DEPTH>32){DEPTH=0;throw new TE(217,1,'Maximum stored procedure, function, trigger, or view nesting level exceeded (limit 32).')}const S=newS(db,1),fr=frame(S,o.def);fr.proc=o.n;fr.fn=o.ast.ret;S.trg=1;
  try{o.ast.ps.forEach((p,i)=>fr.vars.set(p.n.toLowerCase(),{nm:p.n,ty:toType(p.ty,badCast),tn:p.ty,v:a[i]??null}));seq(S,fr,o.ast.b);return fr.ret??null}finally{DEPTH=Math.max(0,DEPTH-1);leave(S,fr)}}
@@ -741,7 +753,7 @@ function explain(e,s,db,b){if(e instanceof TE)return e;const m=String(e&&e.messa
 const record=(S,e)=>{e.dress();S.errs.push(e);S.msgs.push({t:'e',x:e.message});S.lerr=e.n||50000};
 function undoTx(S){if(S.Z.tx){try{S.db.exec('ROLLBACK')}catch(e){}S.Z.tx=0;S.Z.ov++}}
 function seq(S,fr,l){for(const s of l){const r=step(S,fr,s);if(r)return r}return 0}
-function step(S,fr,s){if(++S.steps>20000)throw Object.assign(new TE(0,s.ln,'This script ran more than 20,000 statements, so it was stopped. Check that the WHILE condition becomes false at some point.'),{fatal:1});
+function step(S,fr,s){if(++S.steps>20000||!(S.steps%256)&&performance.now()-S.t0>5000)throw Object.assign(new TE(0,s.ln,`This script ran ${S.steps>20000?'more than 20,000 statements':'for more than 5 seconds'}, so it was stopped. Check that the WHILE condition becomes false at some point.`),{fatal:1});
  const guard=f=>{try{return f()}catch(e0){const e=explain(e0,s,S.db,S.lastq||'');e.fr=e.fr||fr;if(fr.proc&&!e.proc)e.proc=fr.proc;throw e.dress()}};
  switch(s.t){case'block':return seq(S,fr,s.b);
   case'if':{S.flow=true;const ok=guard(()=>test(S,fr,s));log(S,fr,s,ok?'true':s.b?'false → ELSE':'false');S.rc=0;return ok?step(S,fr,s.a):s.b?step(S,fr,s.b):0}

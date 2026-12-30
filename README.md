@@ -32,6 +32,9 @@ This joins the files in `src/` into `index.html`, then writes `learn/`, `cheatsh
 same files, running every query to get its result. Don't edit those by hand. The pages need Node.js and, once,
 `npm install --no-save sql.js@1.10.3`. The site's address is set at the top of `build.py`.
 
+The browser downloads the database engine (sql.js) from a public server. `vendor/` holds an unchanged copy for networks that
+block those servers.
+
 ## Publish
 
 The repository is connected to Vercel: every push to `main` publishes the site. Run the build and commit everything it
