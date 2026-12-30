@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top N per group: SQL Server lesson with examples | SQL Field Guide</title>
+<meta name="description" content="The two highest-paid agents on each team: the most asked window-function question. What they&#39;re checking: that you number rows inside each group, and that…">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/learn/top-n-per-group/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="Top N per group: SQL Server lesson with examples">
+<meta property="og:description" content="The two highest-paid agents on each team: the most asked window-function question. What they&#39;re checking: that you number rows inside each group, and that…">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/learn/top-n-per-group/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Lessons","item":"https://sql-field-guide.vercel.app/learn/"},{"@type":"ListItem","position":3,"name":"Top N per group","item":"https://sql-field-guide.vercel.app/learn/top-n-per-group/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/" class="on">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/learn/">Lessons</a><span aria-hidden="true">›</span><span aria-current="page">Top N per group</span></nav>
+<article><p class="ey">Expert · Lesson 80 of 90</p><h1>Top N per group</h1>
+<div class="cta"><a class="btn pri" href="/#top-n-per-group">Open the interactive lesson</a><span>Watch each query run, change it, and run it again. Free, no sign-up.</span></div>
+<section class="st1"><h2><span>1</span>The question</h2>
+<div class="txt"><p><b>The two highest-paid agents on each team: the most asked window-function question.</b></p><p><b>What they're checking:</b> that you number rows inside each group, and that you know you can't filter on a window function in the same query's <code>WHERE</code>, because <code>WHERE</code> runs before <code>SELECT</code>.</p>
+ <p>Number the rows in a CTE, then filter outside it. Pick the function on purpose: <code>ROW_NUMBER</code> gives exactly N rows per group, while <code>RANK</code> and <code>DENSE_RANK</code> include ties.</p><pre class="snip"><span class="kw">WITH</span> r <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> *, <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (
+    <span class="kw">PARTITION</span> <span class="kw">BY</span> grp <span class="kw">ORDER</span> <span class="kw">BY</span> x <span class="kw">DESC</span>) <span class="kw">AS</span> rn
+  <span class="kw">FROM</span> t
+)
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> r <span class="kw">WHERE</span> rn &lt;= N;</pre></div></section>
+<section class="st1"><h2><span>2</span>Number agents inside each team, highest rate first</h2>
+<pre class="sqlc"><code><span class="kw">SELECT</span> team,
+  agent,
+  hourly_rate,
+  <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (<span class="kw">PARTITION</span> <span class="kw">BY</span> team <span class="kw">ORDER</span> <span class="kw">BY</span> hourly_rate <span class="kw">DESC</span>) <span class="kw">AS</span> rn
+<span class="kw">FROM</span> agents</code></pre><div class="out"><h3>Result</h3><p class="rn">12 rows</p><div class="tw"><table><thead><tr><th>team</th><th>agent</th><th>hourly_rate</th><th>rn</th></tr></thead><tbody><tr><td class="">Billing</td><td class="">Bruno Costa</td><td class="n">18.50</td><td class="n">1</td></tr><tr><td class="">Billing</td><td class="">Elena Novak</td><td class="n">16.75</td><td class="n">2</td></tr><tr><td class="">Billing</td><td class="">Isha Verma</td><td class="n">8.95</td><td class="n">3</td></tr><tr><td class="">Engineering</td><td class="">Jonas Berg</td><td class="n">29.90</td><td class="n">1</td></tr><tr><td class="">Engineering</td><td class="">Carmen Diaz</td><td class="n">24.00</td><td class="n">2</td></tr><tr><td class="">Engineering</td><td class="">Felix Wong</td><td class="n">13.40</td><td class="n">3</td></tr><tr><td class="">Onboarding</td><td class="">Kofi Mensah</td><td class="n">12.60</td><td class="n">1</td></tr><tr><td class="">Onboarding</td><td class="">Dev Malhotra</td><td class="n">11.25</td><td class="n">2</td></tr><tr><td class="">Onboarding</td><td class="">Grace Kim</td><td class="n">9.99</td><td class="n">3</td></tr><tr><td class="">Technical</td><td class="">Hugo Laurent</td><td class="n">21.00</td><td class="n">1</td></tr><tr><td class="">Technical</td><td class="">Lina Haddad</td><td class="n">17.30</td><td class="n">2</td></tr><tr><td class="">Technical</td><td class="">Aisha Rahman</td><td class="n">14.99</td><td class="n">3</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>3</span>Filter rn &lt;= 2 outside the CTE</h2>
+<pre class="sqlc"><code><span class="kw">WITH</span> r <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> team,
+    agent,
+    hourly_rate,
+    <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (<span class="kw">PARTITION</span> <span class="kw">BY</span> team <span class="kw">ORDER</span> <span class="kw">BY</span> hourly_rate <span class="kw">DESC</span>) <span class="kw">AS</span> rn
+  <span class="kw">FROM</span> agents
+)
+<span class="kw">SELECT</span> team, agent, hourly_rate
+<span class="kw">FROM</span> r
+<span class="kw">WHERE</span> rn &lt;= <span class="nu">2</span></code></pre><div class="out"><h3>Result</h3><p class="rn">8 rows</p><div class="tw"><table><thead><tr><th>team</th><th>agent</th><th>hourly_rate</th></tr></thead><tbody><tr><td class="">Billing</td><td class="">Bruno Costa</td><td class="n">18.50</td></tr><tr><td class="">Billing</td><td class="">Elena Novak</td><td class="n">16.75</td></tr><tr><td class="">Engineering</td><td class="">Jonas Berg</td><td class="n">29.90</td></tr><tr><td class="">Engineering</td><td class="">Carmen Diaz</td><td class="n">24.00</td></tr><tr><td class="">Onboarding</td><td class="">Kofi Mensah</td><td class="n">12.60</td></tr><tr><td class="">Onboarding</td><td class="">Dev Malhotra</td><td class="n">11.25</td></tr><tr><td class="">Technical</td><td class="">Hugo Laurent</td><td class="n">21.00</td></tr><tr><td class="">Technical</td><td class="">Lina Haddad</td><td class="n">17.30</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>4</span>A related pattern</h2>
+<div class="txt"><p>A variation on the same idea.</p></div><pre class="sqlc"><code><span class="kw">WITH</span> r <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> team, agent, hourly_rate,
+    <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (<span class="kw">PARTITION</span> <span class="kw">BY</span> team <span class="kw">ORDER</span> <span class="kw">BY</span> hourly_rate) <span class="kw">AS</span> rn
+  <span class="kw">FROM</span> agents
+)
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> r <span class="kw">WHERE</span> rn = <span class="nu">1</span>;</code></pre><div class="out"><h3>Result</h3><p class="rn">4 rows</p><div class="tw"><table><thead><tr><th>team</th><th>agent</th><th>hourly_rate</th><th>rn</th></tr></thead><tbody><tr><td class="">Billing</td><td class="">Isha Verma</td><td class="n">8.95</td><td class="n">1</td></tr><tr><td class="">Engineering</td><td class="">Felix Wong</td><td class="n">13.40</td><td class="n">1</td></tr><tr><td class="">Onboarding</td><td class="">Grace Kim</td><td class="n">9.99</td><td class="n">1</td></tr><tr><td class="">Technical</td><td class="">Aisha Rahman</td><td class="n">14.99</td><td class="n">1</td></tr></tbody></table></div></div></section>
+<section class="st1 yt"><h2><span>5</span>Your turn</h2><p class="task">Show the two highest-paid agents on each team: team, name and hourly rate.</p>
+<details class="rv"><summary>Hint</summary><p>Inside the CTE: <code>ROW_NUMBER() OVER (PARTITION BY team ORDER BY hourly_rate DESC) AS rn</code>. Outside: <code>WHERE rn &lt;= 2</code>.</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">WITH</span> r <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> team,
+    agent,
+    hourly_rate,
+    <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (<span class="kw">PARTITION</span> <span class="kw">BY</span> team <span class="kw">ORDER</span> <span class="kw">BY</span> hourly_rate <span class="kw">DESC</span>) <span class="kw">AS</span> rn
+  <span class="kw">FROM</span> agents
+)
+<span class="kw">SELECT</span> team, agent, hourly_rate
+<span class="kw">FROM</span> r
+<span class="kw">WHERE</span> rn &lt;= <span class="nu">2</span>;</code></pre></details>
+<a class="btn pri" href="/#top-n-per-group-5">Write it and have it checked</a></section>
+
+<nav class="pn" aria-label="Lessons"><a href="/learn/never-assigned/"><small>Previous lesson</small>Rows with no match</a><a class="nx" href="/learn/pivot/"><small>Next lesson</small>Pivot rows into columns</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

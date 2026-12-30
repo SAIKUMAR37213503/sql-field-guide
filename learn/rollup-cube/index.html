@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROLLUP, CUBE and GROUPING SETS: SQL Server lesson with examples | SQL Field Guide</title>
+<meta name="description" content="ROLLUP(team, lead) groups by team and lead, then by team alone, then by nothing. The extra rows are the subtotals and the grand total.">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/learn/rollup-cube/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="ROLLUP, CUBE and GROUPING SETS: SQL Server lesson with examples">
+<meta property="og:description" content="ROLLUP(team, lead) groups by team and lead, then by team alone, then by nothing. The extra rows are the subtotals and the grand total.">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/learn/rollup-cube/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Lessons","item":"https://sql-field-guide.vercel.app/learn/"},{"@type":"ListItem","position":3,"name":"ROLLUP, CUBE and GROUPING SETS","item":"https://sql-field-guide.vercel.app/learn/rollup-cube/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/" class="on">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/learn/">Lessons</a><span aria-hidden="true">›</span><span aria-current="page">ROLLUP, CUBE and GROUPING SETS</span></nav>
+<article><p class="ey">Advanced · Lesson 55 of 90</p><h1>ROLLUP, CUBE and GROUPING SETS</h1>
+<div class="cta"><a class="btn pri" href="/#rollup-cube">Open the interactive lesson</a><span>Watch each query run, change it, and run it again. Free, no sign-up.</span></div>
+<section class="st1"><h2><span>1</span>Subtotals and a grand total</h2>
+<div class="txt"><p><code>ROLLUP(team, lead)</code> groups by team and lead, then by team alone, then by nothing. The extra rows are the subtotals and the grand total. NULL in a column means “all of them”.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> team, lead, <span class="fn">SUM</span>(open_tickets) <span class="kw">AS</span> total
+<span class="kw">FROM</span> agents
+<span class="kw">GROUP</span> <span class="kw">BY</span> <span class="kw">ROLLUP</span>(team, lead);</code></pre><div class="out"><h3>Result</h3><p class="rn">14 rows, the first 12 shown</p><div class="tw"><table><thead><tr><th>team</th><th>lead</th><th>total</th></tr></thead><tbody><tr><td class="">Billing</td><td class="">June Park</td><td class="n">20</td></tr><tr><td class="">Billing</td><td class="">Leo Hart</td><td class="n">4</td></tr><tr><td class="">Billing</td><td class="">Mara Quinn</td><td class="n">9</td></tr><tr><td class="">Engineering</td><td class="">Dana Brooks</td><td class="n">15</td></tr><tr><td class="">Engineering</td><td class="">Priya Nair</td><td class="n">12</td></tr><tr><td class="">Onboarding</td><td class="">Leo Hart</td><td class="n">3</td></tr><tr><td class="">Onboarding</td><td class="">Sam Cole</td><td class="n">8</td></tr><tr><td class="">Technical</td><td class="">Mara Quinn</td><td class="n">12</td></tr><tr><td class="">Technical</td><td class="">Omar Fadel</td><td class="n">8</td></tr><tr><td class="">Billing</td><td class=""><span class="null">NULL</span></td><td class="n">33</td></tr><tr><td class="">Engineering</td><td class=""><span class="null">NULL</span></td><td class="n">27</td></tr><tr><td class="">Onboarding</td><td class=""><span class="null">NULL</span></td><td class="n">11</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>2</span>Label the total rows</h2>
+<div class="txt"><p><code>GROUPING(team)</code> is 1 on a row where team was rolled up. It tells a total row apart from real data that happens to be NULL, and it sorts the grand total to the bottom.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span>
+  <span class="kw">CASE</span> <span class="kw">WHEN</span> <span class="kw">GROUPING</span>(team) = <span class="nu">1</span> <span class="kw">THEN</span> <span class="st2">&#39;All teams&#39;</span>
+       <span class="kw">ELSE</span> team <span class="kw">END</span> <span class="kw">AS</span> team,
+  <span class="fn">COUNT</span>(*) <span class="kw">AS</span> agents,
+  <span class="fn">SUM</span>(open_tickets) <span class="kw">AS</span> total
+<span class="kw">FROM</span> agents
+<span class="kw">GROUP</span> <span class="kw">BY</span> <span class="kw">ROLLUP</span>(team)
+<span class="kw">ORDER</span> <span class="kw">BY</span> <span class="kw">GROUPING</span>(team), team;</code></pre><div class="out"><h3>Result</h3><p class="rn">5 rows</p><div class="tw"><table><thead><tr><th>team</th><th>agents</th><th>total</th></tr></thead><tbody><tr><td class="">Billing</td><td class="n">3</td><td class="n">33</td></tr><tr><td class="">Engineering</td><td class="n">3</td><td class="n">27</td></tr><tr><td class="">Onboarding</td><td class="n">3</td><td class="n">11</td></tr><tr><td class="">Technical</td><td class="n">3</td><td class="n">20</td></tr><tr><td class="">All teams</td><td class="n">12</td><td class="n">91</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>3</span>CUBE: every combination</h2>
+<div class="txt"><p><code>CUBE(a, b)</code> gives totals by both, by a alone, by b alone, and overall: everything a cross-tab report needs.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> status, <span class="fn">DATEPART</span>(quarter, opened) <span class="kw">AS</span> q,
+  <span class="fn">COUNT</span>(*) <span class="kw">AS</span> n
+<span class="kw">FROM</span> tickets
+<span class="kw">GROUP</span> <span class="kw">BY</span> <span class="kw">CUBE</span>(status, <span class="fn">DATEPART</span>(quarter, opened));</code></pre><div class="out"><h3>Result</h3><p class="rn">16 rows, the first 12 shown</p><div class="tw"><table><thead><tr><th>status</th><th>q</th><th>n</th></tr></thead><tbody><tr><td class="">duplicate</td><td class="n">4</td><td class="n">1</td></tr><tr><td class="">escalated</td><td class="n">3</td><td class="n">2</td></tr><tr><td class="">open</td><td class="n">4</td><td class="n">3</td></tr><tr><td class="">reopened</td><td class="n">1</td><td class="n">1</td></tr><tr><td class="">resolved</td><td class="n">1</td><td class="n">5</td></tr><tr><td class="">resolved</td><td class="n">2</td><td class="n">3</td></tr><tr><td class="">duplicate</td><td class=""><span class="null">NULL</span></td><td class="n">1</td></tr><tr><td class="">escalated</td><td class=""><span class="null">NULL</span></td><td class="n">2</td></tr><tr><td class="">open</td><td class=""><span class="null">NULL</span></td><td class="n">3</td></tr><tr><td class="">reopened</td><td class=""><span class="null">NULL</span></td><td class="n">1</td></tr><tr><td class="">resolved</td><td class=""><span class="null">NULL</span></td><td class="n">8</td></tr><tr><td class=""><span class="null">NULL</span></td><td class="n">1</td><td class="n">6</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>4</span>GROUPING SETS: pick your own</h2>
+<div class="txt"><p>List exactly the groupings you want. One pass over the table replaces three queries glued together with <code>UNION ALL</code>.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> team, hire_year, <span class="fn">COUNT</span>(*) <span class="kw">AS</span> n
+<span class="kw">FROM</span> agents
+<span class="kw">GROUP</span> <span class="kw">BY</span> <span class="kw">GROUPING</span> <span class="kw">SETS</span> (
+  (team),
+  (hire_year),
+  ()
+);</code></pre><div class="out"><h3>Result</h3><p class="rn">17 rows, the first 12 shown</p><div class="tw"><table><thead><tr><th>team</th><th>hire_year</th><th>n</th></tr></thead><tbody><tr><td class="">Billing</td><td class=""><span class="null">NULL</span></td><td class="n">3</td></tr><tr><td class="">Engineering</td><td class=""><span class="null">NULL</span></td><td class="n">3</td></tr><tr><td class="">Onboarding</td><td class=""><span class="null">NULL</span></td><td class="n">3</td></tr><tr><td class="">Technical</td><td class=""><span class="null">NULL</span></td><td class="n">3</td></tr><tr><td class=""><span class="null">NULL</span></td><td class="n">2011</td><td class="n">1</td></tr><tr><td class=""><span class="null">NULL</span></td><td class="n">2012</td><td class="n">1</td></tr><tr><td class=""><span class="null">NULL</span></td><td class="n">2013</td><td class="n">1</td></tr><tr><td class=""><span class="null">NULL</span></td><td class="n">2015</td><td class="n">1</td></tr><tr><td class=""><span class="null">NULL</span></td><td class="n">2016</td><td class="n">1</td></tr><tr><td class=""><span class="null">NULL</span></td><td class="n">2018</td><td class="n">1</td></tr><tr><td class=""><span class="null">NULL</span></td><td class="n">2019</td><td class="n">1</td></tr><tr><td class=""><span class="null">NULL</span></td><td class="n">2020</td><td class="n">1</td></tr></tbody></table></div></div></section>
+<section class="st1 yt"><h2><span>5</span>Your turn</h2><p class="task">Count tickets per status and add a grand total row, using ROLLUP. Return status and the count.</p>
+<details class="rv"><summary>Hint</summary><p><code>GROUP BY ROLLUP(status)</code></p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">SELECT</span> status, <span class="fn">COUNT</span>(*) <span class="kw">AS</span> tickets
+<span class="kw">FROM</span> tickets
+<span class="kw">GROUP</span> <span class="kw">BY</span> <span class="kw">ROLLUP</span>(status);</code></pre></details>
+<a class="btn pri" href="/#rollup-cube-5">Write it and have it checked</a></section>
+<p class="rel">On one page: <a href="/cheatsheet/rollup/">ROLLUP, CUBE, GROUPING SETS, the cheat sheet picture and syntax</a></p>
+<nav class="pn" aria-label="Lessons"><a href="/learn/pivot-unpivot/"><small>Previous lesson</small>PIVOT and UNPIVOT</a><a class="nx" href="/learn/json/"><small>Next lesson</small>JSON in SQL Server</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

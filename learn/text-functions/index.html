@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text functions: SQL Server lesson with examples | SQL Field Guide</title>
+<meta name="description" content="LEN counts characters, UPPER and LOWER change the case. A function runs once for every row, and NULL in gives NULL out: look at Hana.">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/learn/text-functions/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="Text functions: SQL Server lesson with examples">
+<meta property="og:description" content="LEN counts characters, UPPER and LOWER change the case. A function runs once for every row, and NULL in gives NULL out: look at Hana.">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/learn/text-functions/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Lessons","item":"https://sql-field-guide.vercel.app/learn/"},{"@type":"ListItem","position":3,"name":"Text functions","item":"https://sql-field-guide.vercel.app/learn/text-functions/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/" class="on">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/learn/">Lessons</a><span aria-hidden="true">›</span><span aria-current="page">Text functions</span></nav>
+<article><p class="ey">Beginner · Lesson 12 of 90</p><h1>Text functions</h1>
+<div class="cta"><a class="btn pri" href="/#text-functions">Open the interactive lesson</a><span>Watch each query run, change it, and run it again. Free, no sign-up.</span></div>
+<section class="st1"><h2><span>1</span>Length and case</h2>
+<div class="txt"><p><code>LEN</code> counts characters, <code>UPPER</code> and <code>LOWER</code> change the case. A function runs once for every row, and NULL in gives NULL out: look at Hana.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> name, <span class="fn">LEN</span>(name) <span class="kw">AS</span> letters,
+  <span class="fn">UPPER</span>(city) <span class="kw">AS</span> city, <span class="fn">LOWER</span>(name) <span class="kw">AS</span> login
+<span class="kw">FROM</span> customers;</code></pre><div class="out"><h3>Result</h3><p class="rn">10 rows</p><div class="tw"><table><thead><tr><th>name</th><th>letters</th><th>city</th><th>login</th></tr></thead><tbody><tr><td class="">Ava Patel</td><td class="n">9</td><td class="">AUSTIN</td><td class="">ava patel</td></tr><tr><td class="">Ben Okafor</td><td class="n">10</td><td class="">DENVER</td><td class="">ben okafor</td></tr><tr><td class="">Chloe Martin</td><td class="n">12</td><td class="">AUSTIN</td><td class="">chloe martin</td></tr><tr><td class="">Diego Ruiz</td><td class="n">10</td><td class="">SEATTLE</td><td class="">diego ruiz</td></tr><tr><td class="">Emma Chen</td><td class="n">9</td><td class="">BOSTON</td><td class="">emma chen</td></tr><tr><td class="">Farah Khan</td><td class="n">10</td><td class="">DENVER</td><td class="">farah khan</td></tr><tr><td class="">Gabe Silva</td><td class="n">10</td><td class="">SEATTLE</td><td class="">gabe silva</td></tr><tr><td class="">Hana Sato</td><td class="n">9</td><td class=""><span class="null">NULL</span></td><td class="">hana sato</td></tr><tr><td class="">Ivan Petrov</td><td class="n">11</td><td class="">BOSTON</td><td class="">ivan petrov</td></tr><tr><td class="">Jade Wilson</td><td class="n">11</td><td class="">CHICAGO</td><td class="">jade wilson</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>2</span>Cut out a piece</h2>
+<div class="txt"><p><code>LEFT</code>, <code>RIGHT</code> and <code>SUBSTRING(text, start, length)</code> cut pieces. Counting starts at 1. <code>CHARINDEX(' ', name)</code> finds where the space is.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> name,
+  <span class="kw">LEFT</span>(name, <span class="nu">3</span>) <span class="kw">AS</span> first_3,
+  <span class="kw">RIGHT</span>(name, <span class="nu">3</span>) <span class="kw">AS</span> last_3,
+  <span class="fn">SUBSTRING</span>(name, <span class="nu">2</span>, <span class="nu">4</span>) <span class="kw">AS</span> from_2nd,
+  <span class="fn">CHARINDEX</span>(<span class="st2">&#39; &#39;</span>, name) <span class="kw">AS</span> space_at
+<span class="kw">FROM</span> customers;</code></pre><div class="out"><h3>Result</h3><p class="rn">10 rows</p><div class="tw"><table><thead><tr><th>name</th><th>first_3</th><th>last_3</th><th>from_2nd</th><th>space_at</th></tr></thead><tbody><tr><td class="">Ava Patel</td><td class="">Ava</td><td class="">tel</td><td class="">va P</td><td class="n">4</td></tr><tr><td class="">Ben Okafor</td><td class="">Ben</td><td class="">for</td><td class="">en O</td><td class="n">4</td></tr><tr><td class="">Chloe Martin</td><td class="">Chl</td><td class="">tin</td><td class="">hloe</td><td class="n">6</td></tr><tr><td class="">Diego Ruiz</td><td class="">Die</td><td class="">uiz</td><td class="">iego</td><td class="n">6</td></tr><tr><td class="">Emma Chen</td><td class="">Emm</td><td class="">hen</td><td class="">mma </td><td class="n">5</td></tr><tr><td class="">Farah Khan</td><td class="">Far</td><td class="">han</td><td class="">arah</td><td class="n">6</td></tr><tr><td class="">Gabe Silva</td><td class="">Gab</td><td class="">lva</td><td class="">abe </td><td class="n">5</td></tr><tr><td class="">Hana Sato</td><td class="">Han</td><td class="">ato</td><td class="">ana </td><td class="n">5</td></tr><tr><td class="">Ivan Petrov</td><td class="">Iva</td><td class="">rov</td><td class="">van </td><td class="n">5</td></tr><tr><td class="">Jade Wilson</td><td class="">Jad</td><td class="">son</td><td class="">ade </td><td class="n">5</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>3</span>Combine them</h2>
+<div class="txt"><p>Find the space, then take everything before it and everything after it. Functions nest: the inner one runs first.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> name,
+  <span class="kw">LEFT</span>(name, <span class="fn">CHARINDEX</span>(<span class="st2">&#39; &#39;</span>, name) - <span class="nu">1</span>) <span class="kw">AS</span> first_name,
+  <span class="fn">SUBSTRING</span>(name, <span class="fn">CHARINDEX</span>(<span class="st2">&#39; &#39;</span>, name) + <span class="nu">1</span>, <span class="nu">50</span>) <span class="kw">AS</span> last_name
+<span class="kw">FROM</span> customers;</code></pre><div class="out"><h3>Result</h3><p class="rn">10 rows</p><div class="tw"><table><thead><tr><th>name</th><th>first_name</th><th>last_name</th></tr></thead><tbody><tr><td class="">Ava Patel</td><td class="">Ava</td><td class="">Patel</td></tr><tr><td class="">Ben Okafor</td><td class="">Ben</td><td class="">Okafor</td></tr><tr><td class="">Chloe Martin</td><td class="">Chloe</td><td class="">Martin</td></tr><tr><td class="">Diego Ruiz</td><td class="">Diego</td><td class="">Ruiz</td></tr><tr><td class="">Emma Chen</td><td class="">Emma</td><td class="">Chen</td></tr><tr><td class="">Farah Khan</td><td class="">Farah</td><td class="">Khan</td></tr><tr><td class="">Gabe Silva</td><td class="">Gabe</td><td class="">Silva</td></tr><tr><td class="">Hana Sato</td><td class="">Hana</td><td class="">Sato</td></tr><tr><td class="">Ivan Petrov</td><td class="">Ivan</td><td class="">Petrov</td></tr><tr><td class="">Jade Wilson</td><td class="">Jade</td><td class="">Wilson</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>4</span>Replace, trim and join</h2>
+<div class="txt"><p><code>REPLACE</code> swaps text, <code>TRIM</code> removes spaces at both ends. <code>CONCAT_WS(', ', …)</code> joins with a separator and skips NULLs, so Hana doesn't get a stray comma.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span>
+  <span class="fn">REPLACE</span>(<span class="st2">&#39;555-0142&#39;</span>, <span class="st2">&#39;-&#39;</span>, <span class="st2">&#39;&#39;</span>) <span class="kw">AS</span> digits,
+  <span class="fn">TRIM</span>(<span class="st2">&#39;  Austin  &#39;</span>) <span class="kw">AS</span> trimmed,
+  <span class="fn">CONCAT_WS</span>(<span class="st2">&#39;, &#39;</span>, name, city) <span class="kw">AS</span> label
+<span class="kw">FROM</span> customers;</code></pre><div class="out"><h3>Result</h3><p class="rn">10 rows</p><div class="tw"><table><thead><tr><th>digits</th><th>trimmed</th><th>label</th></tr></thead><tbody><tr><td class="">5550142</td><td class="">Austin</td><td class="">Ava Patel, Austin</td></tr><tr><td class="">5550142</td><td class="">Austin</td><td class="">Ben Okafor, Denver</td></tr><tr><td class="">5550142</td><td class="">Austin</td><td class="">Chloe Martin, Austin</td></tr><tr><td class="">5550142</td><td class="">Austin</td><td class="">Diego Ruiz, Seattle</td></tr><tr><td class="">5550142</td><td class="">Austin</td><td class="">Emma Chen, Boston</td></tr><tr><td class="">5550142</td><td class="">Austin</td><td class="">Farah Khan, Denver</td></tr><tr><td class="">5550142</td><td class="">Austin</td><td class="">Gabe Silva, Seattle</td></tr><tr><td class="">5550142</td><td class="">Austin</td><td class="">Hana Sato</td></tr><tr><td class="">5550142</td><td class="">Austin</td><td class="">Ivan Petrov, Boston</td></tr><tr><td class="">5550142</td><td class="">Austin</td><td class="">Jade Wilson, Chicago</td></tr></tbody></table></div></div></section>
+<section class="st1 yt"><h2><span>5</span>Your turn</h2><p class="task">Show each customer’s name and their first name (everything before the space).</p>
+<details class="rv"><summary>Hint</summary><p><code>LEFT(name, CHARINDEX(' ', name) - 1)</code></p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">SELECT</span> name, <span class="kw">LEFT</span>(name, <span class="fn">CHARINDEX</span>(<span class="st2">&#39; &#39;</span>, name) - <span class="nu">1</span>) <span class="kw">AS</span> first_name
+<span class="kw">FROM</span> customers;</code></pre></details>
+<a class="btn pri" href="/#text-functions-5">Write it and have it checked</a></section>
+<p class="rel">On one page: <a href="/cheatsheet/text/">Text functions, the cheat sheet picture and syntax</a></p>
+<nav class="pn" aria-label="Lessons"><a href="/learn/number-functions/"><small>Previous lesson</small>Numbers: division and rounding</a><a class="nx" href="/learn/date-functions/"><small>Next lesson</small>Date functions</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

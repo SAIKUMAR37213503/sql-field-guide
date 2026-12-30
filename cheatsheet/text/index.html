@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text functions: T-SQL cheat sheet with syntax | SQL Field Guide</title>
+<meta name="description" content="Cut, search, replace and join text. Positions start at 1. name + &#39; &#39; + city becomes NULL when one part is NULL. CONCAT and CONCAT_WS skip the NULL.">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/cheatsheet/text/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="Text functions: T-SQL cheat sheet with syntax">
+<meta property="og:description" content="Cut, search, replace and join text. Positions start at 1. name + &#39; &#39; + city becomes NULL when one part is NULL. CONCAT and CONCAT_WS skip the NULL.">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/cheatsheet/text/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Cheat sheet","item":"https://sql-field-guide.vercel.app/cheatsheet/"},{"@type":"ListItem","position":3,"name":"Text functions","item":"https://sql-field-guide.vercel.app/cheatsheet/text/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/" class="on">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/cheatsheet/">Cheat sheet</a><span aria-hidden="true">›</span><span aria-current="page">Text functions</span></nav>
+<article><p class="ey">Cheat sheet · Read and filter</p><h1>Text functions</h1><p class="lede">Cut, search, replace and join text. Positions start at 1.</p>
+<section class="st1"><h2>The picture</h2><div class="pic"><div class="strp"><i class="g1"><b>A</b><small>1</small></i><i class="g1"><b>v</b><small>2</small></i><i class="g1"><b>a</b><small>3</small></i><i class="sp"><b>␣</b><small>4</small></i><i class="g2"><b>P</b><small>5</small></i><i class="g2"><b>a</b><small>6</small></i><i class="g2"><b>t</b><small>7</small></i><i class="g2"><b>e</b><small>8</small></i><i class="g2"><b>l</b><small>9</small></i></div><p class="cap2"><code>LEFT(name, 3)</code> → <span class="chp on">Ava</span> <code>CHARINDEX(' ', name)</code> → <span class="chp on">4</span> <code>SUBSTRING(name, 5, 5)</code> → <span class="chp on">Patel</span></p></div></section>
+<section class="st1"><h2>Syntax</h2><pre class="sqlc"><code><span class="fn">LEN</span>(name)   <span class="fn">UPPER</span>(name)   <span class="fn">LOWER</span>(name)   <span class="fn">TRIM</span>(name)
+<span class="kw">LEFT</span>(name, <span class="nu">3</span>)   <span class="kw">RIGHT</span>(name, <span class="nu">2</span>)
+<span class="fn">SUBSTRING</span>(name, <span class="nu">5</span>, <span class="nu">50</span>)      <span class="cm">-- from position 5</span>
+<span class="fn">CHARINDEX</span>(<span class="st2">&#39; &#39;</span>, name)        <span class="cm">-- where is it? 0 = nowhere</span>
+<span class="fn">REPLACE</span>(phone, <span class="st2">&#39;-&#39;</span>, <span class="st2">&#39;&#39;</span>)
+<span class="fn">CONCAT_WS</span>(<span class="st2">&#39;, &#39;</span>, name, city) <span class="cm">-- join, skip NULLs</span>
+<span class="fn">STRING_AGG</span>(agent, <span class="st2">&#39;, &#39;</span>) <span class="kw">WITHIN</span> <span class="kw">GROUP</span> (<span class="kw">ORDER</span> <span class="kw">BY</span> agent)</code></pre><p class="tipx"><b>Remember</b> name + &#39; &#39; + city becomes NULL when one part is NULL. CONCAT and CONCAT_WS skip the NULL.</p></section>
+<section class="st1"><h2>Practice questions</h2><div class="q1"><p><span class="lvb e">Easy</span> Each customer’s <code>name</code> and its length in characters.</p><details class="rv"><summary>Hint</summary><p>LEN(name)</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">SELECT</span> name, <span class="fn">LEN</span>(name) <span class="kw">AS</span> letters
+<span class="kw">FROM</span> customers;</code></pre></details><a href="/#practice/text-1">Solve it in the editor</a></div><div class="q1"><p><span class="lvb m">Medium</span> Each agent’s last name only (the text after the space).</p><details class="rv"><summary>Hint</summary><p>SUBSTRING(agent, CHARINDEX(&#39; &#39;, agent) + 1, 50)</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">SELECT</span> <span class="fn">SUBSTRING</span>(agent, <span class="fn">CHARINDEX</span>(<span class="st2">&#39; &#39;</span>, agent) + <span class="nu">1</span>, <span class="nu">50</span>) <span class="kw">AS</span> last_name
+<span class="kw">FROM</span> agents;</code></pre></details><a href="/#practice/text-2">Solve it in the editor</a></div><div class="q1"><p><span class="lvb h">Hard</span> Build a login for each agent: first letter of the first name, then the last name, all lower case. Aisha Rahman becomes <code>arahman</code>. Return <code>agent</code> and the login.</p><details class="rv"><summary>Hint</summary><p>LOWER( LEFT(agent, 1) + the last name )</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">SELECT</span> agent,
+  <span class="fn">LOWER</span>(<span class="kw">LEFT</span>(agent, <span class="nu">1</span>) + <span class="fn">SUBSTRING</span>(agent, <span class="fn">CHARINDEX</span>(<span class="st2">&#39; &#39;</span>, agent) + <span class="nu">1</span>, <span class="nu">50</span>)) <span class="kw">AS</span> login
+<span class="kw">FROM</span> agents;</code></pre></details><a href="/#practice/text-3">Solve it in the editor</a></div></section>
+<p class="rel">Step by step: <a href="/learn/text-functions/">the lesson “Text functions”</a></p>
+<nav class="pn" aria-label="Topics"><a href="/cheatsheet/types/"><small>Previous topic</small>Data types and CAST</a><a class="nx" href="/cheatsheet/date/"><small>Next topic</small>Dates</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

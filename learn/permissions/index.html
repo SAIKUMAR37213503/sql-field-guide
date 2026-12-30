@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Users, roles and permissions: SQL Server lesson with examples | SQL Field Guide</title>
+<meta name="description" content="A login gets you into the server, a user into one database. Put users in roles and give permissions to the role: when someone joins or leaves the team…">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/learn/permissions/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="Users, roles and permissions: SQL Server lesson with examples">
+<meta property="og:description" content="A login gets you into the server, a user into one database. Put users in roles and give permissions to the role: when someone joins or leaves the team…">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/learn/permissions/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Lessons","item":"https://sql-field-guide.vercel.app/learn/"},{"@type":"ListItem","position":3,"name":"Users, roles and permissions","item":"https://sql-field-guide.vercel.app/learn/permissions/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/" class="on">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/learn/">Lessons</a><span aria-hidden="true">›</span><span aria-current="page">Users, roles and permissions</span></nav>
+<article><p class="ey">Expert · Lesson 76 of 90</p><h1>Users, roles and permissions</h1>
+<div class="cta"><a class="btn pri" href="/#permissions">Open the interactive lesson</a><span>Watch each query run, change it, and run it again. Free, no sign-up.</span></div>
+<section class="st1"><h2><span>1</span>Who may do what</h2>
+<div class="txt"><p>A <b>login</b> gets you into the server, a <b>user</b> into one database. Put users in <b>roles</b> and give permissions to the role: when someone joins or leaves the team, you change one membership.</p></div><div class="pic"><div class="flw"><div><span class="obj">login</span><small>may connect to the server</small></div><i aria-hidden="true">→</i><div><span class="obj">user</span><small>known in this database</small></div><i aria-hidden="true">→</i><div><span class="obj on">role: reporting</span><small>gets the permissions</small></div><i aria-hidden="true">→</i><div><span class="chp on">SELECT on v_agents_public</span><span class="chp on">EXECUTE on usp_…</span><span class="chp off">SELECT on agents</span></div></div></div></section>
+<section class="st1"><h2><span>2</span>GRANT, DENY, REVOKE</h2>
+<div class="txt"><p><code>GRANT</code> allows, <code>DENY</code> forbids and wins over any grant, <code>REVOKE</code> takes back whichever you gave. The rule to follow is <b>least privilege</b>: only what the job needs.</p><p class="note">This page has a single user, so it accepts these statements without enforcing them.</p></div><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">ROLE</span> reporting;
+<span class="kw">GRANT</span> <span class="kw">SELECT</span> <span class="kw">ON</span> tickets <span class="kw">TO</span> reporting;
+<span class="kw">DENY</span> <span class="kw">SELECT</span> <span class="kw">ON</span> agents <span class="kw">TO</span> reporting;
+<span class="kw">REVOKE</span> <span class="kw">SELECT</span> <span class="kw">ON</span> tickets <span class="kw">FROM</span> reporting;</code></pre><div class="out"><h3>Result</h3><p class="rs">Messages</p><div class="msgs"><div class="p">(Accepted. The practice engine has one user, so permissions aren’t enforced here.)</div><div class="p">(Accepted. The practice engine has one user, so permissions aren’t enforced here.)</div><div class="p">(Accepted. The practice engine has one user, so permissions aren’t enforced here.)</div><div class="p">(Accepted. The practice engine has one user, so permissions aren’t enforced here.)</div></div></div></section>
+<section class="st1"><h2><span>3</span>Hide columns behind a view</h2>
+<div class="txt"><p>Give people the view, not the table: they see who works where, but never the hourly rates. Stored procedures work the same way: <code>GRANT EXECUTE ON usp_close_ticket TO support;</code></p></div><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">VIEW</span> v_agents_public <span class="kw">AS</span>
+<span class="kw">SELECT</span> agent, team, open_tickets
+<span class="kw">FROM</span> agents;
+<span class="kw">GO</span>
+<span class="kw">GRANT</span> <span class="kw">SELECT</span> <span class="kw">ON</span> v_agents_public <span class="kw">TO</span> reporting;
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> v_agents_public;</code></pre><div class="out"><h3>Result</h3><p class="rn">12 rows</p><div class="tw"><table><thead><tr><th>agent</th><th>team</th><th>open_tickets</th></tr></thead><tbody><tr><td class="">Aisha Rahman</td><td class="">Technical</td><td class="n">12</td></tr><tr><td class="">Bruno Costa</td><td class="">Billing</td><td class="n">4</td></tr><tr><td class="">Carmen Diaz</td><td class="">Engineering</td><td class="n">7</td></tr><tr><td class="">Dev Malhotra</td><td class="">Onboarding</td><td class="n">0</td></tr><tr><td class="">Elena Novak</td><td class="">Billing</td><td class="n">9</td></tr><tr><td class="">Felix Wong</td><td class="">Engineering</td><td class="n">15</td></tr><tr><td class="">Grace Kim</td><td class="">Onboarding</td><td class="n">3</td></tr><tr><td class="">Hugo Laurent</td><td class="">Technical</td><td class="n">6</td></tr><tr><td class="">Isha Verma</td><td class="">Billing</td><td class="n">20</td></tr><tr><td class="">Jonas Berg</td><td class="">Engineering</td><td class="n">5</td></tr><tr><td class="">Kofi Mensah</td><td class="">Onboarding</td><td class="n">8</td></tr><tr><td class="">Lina Haddad</td><td class="">Technical</td><td class="n">2</td></tr></tbody></table></div><p class="rs">Messages</p><div class="msgs"><div class="p">(Accepted. The practice engine has one user, so permissions aren’t enforced here.)</div><div class="i">(12 rows affected)</div></div><p class="rs">The table afterwards</p><div class="card db"><div class="chd"><span class="tic"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1.5h12v11H1zM1 5h12M1 8.5h12M5 1.5v11" fill="none" stroke="#fff" stroke-width="1.3"/></svg></span><b>v_agents_public</b><span class="tg2">view</span><span class="cnt">12 rows</span></div>
+ <div class="tw"><table><thead><tr><th class="on">agent</th><th class="on">team</th><th class="on">open_tickets</th></tr></thead><tbody><tr class="" data-t="v_agents_public" data-i="1"><td class="">Aisha Rahman</td><td class="">Technical</td><td class="n">12</td></tr><tr class="" data-t="v_agents_public" data-i="2"><td class="">Bruno Costa</td><td class="">Billing</td><td class="n">4</td></tr><tr class="" data-t="v_agents_public" data-i="3"><td class="">Carmen Diaz</td><td class="">Engineering</td><td class="n">7</td></tr><tr class="" data-t="v_agents_public" data-i="4"><td class="">Dev Malhotra</td><td class="">Onboarding</td><td class="n">0</td></tr><tr class="" data-t="v_agents_public" data-i="5"><td class="">Elena Novak</td><td class="">Billing</td><td class="n">9</td></tr><tr class="" data-t="v_agents_public" data-i="6"><td class="">Felix Wong</td><td class="">Engineering</td><td class="n">15</td></tr><tr class="" data-t="v_agents_public" data-i="7"><td class="">Grace Kim</td><td class="">Onboarding</td><td class="n">3</td></tr><tr class="" data-t="v_agents_public" data-i="8"><td class="">Hugo Laurent</td><td class="">Technical</td><td class="n">6</td></tr><tr class="" data-t="v_agents_public" data-i="9"><td class="">Isha Verma</td><td class="">Billing</td><td class="n">20</td></tr><tr class="" data-t="v_agents_public" data-i="10"><td class="">Jonas Berg</td><td class="">Engineering</td><td class="n">5</td></tr><tr class="" data-t="v_agents_public" data-i="11"><td class="">Kofi Mensah</td><td class="">Onboarding</td><td class="n">8</td></tr><tr class="" data-t="v_agents_public" data-i="12"><td class="">Lina Haddad</td><td class="">Technical</td><td class="n">2</td></tr></tbody></table></div></div></div></section>
+<section class="st1 yt"><h2><span>4</span>Your turn</h2><p class="task">Create a view named v_public_customers that shows only the id and city of customers, then (after GO) grant SELECT on it to a role named partner.</p>
+<details class="rv"><summary>Hint</summary><p>The view selects <code>id, city</code>. Then <code>GRANT SELECT ON v_public_customers TO partner;</code></p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">VIEW</span> v_public_customers <span class="kw">AS</span> <span class="kw">SELECT</span> id, city <span class="kw">FROM</span> customers;
+<span class="kw">GO</span>
+<span class="kw">GRANT</span> <span class="kw">SELECT</span> <span class="kw">ON</span> v_public_customers <span class="kw">TO</span> partner;</code></pre></details>
+<a class="btn pri" href="/#permissions-4">Write it and have it checked</a></section>
+<p class="rel">On one page: <a href="/cheatsheet/sec/">Permissions, the cheat sheet picture and syntax</a></p>
+<nav class="pn" aria-label="Lessons"><a href="/learn/execution-plans/"><small>Previous lesson</small>Reading an execution plan</a><a class="nx" href="/learn/second-highest/"><small>Next lesson</small>Second highest value</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

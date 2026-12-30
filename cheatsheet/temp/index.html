@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#temp tables and @table variables: T-SQL cheat sheet with syntax | SQL Field Guide</title>
+<meta name="description" content="A place to park rows while a script works. #temp survives GO and can be indexed. @table variables end with the batch: use them for a few rows.">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/cheatsheet/temp/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="#temp tables and @table variables: T-SQL cheat sheet with syntax">
+<meta property="og:description" content="A place to park rows while a script works. #temp survives GO and can be indexed. @table variables end with the batch: use them for a few rows.">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/cheatsheet/temp/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Cheat sheet","item":"https://sql-field-guide.vercel.app/cheatsheet/"},{"@type":"ListItem","position":3,"name":"#temp tables and @table variables","item":"https://sql-field-guide.vercel.app/cheatsheet/temp/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/" class="on">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/cheatsheet/">Cheat sheet</a><span aria-hidden="true">›</span><span aria-current="page">#temp tables and @table variables</span></nav>
+<article><p class="ey">Cheat sheet · Views and temporary tables</p><h1>#temp tables and @table variables</h1><p class="lede">A place to park rows while a script works.</p>
+<section class="st1"><h2>The picture</h2><div class="pic"><table class="cmp"><thead><tr><th></th><th>CTE</th><th>View</th><th>#temp table</th><th>@table variable</th></tr></thead><tbody><tr><th>Lives for</th><td>one statement</td><td>until you drop it</td><td>your session</td><td>one batch</td></tr><tr><th>Stores the rows</th><td><b class="nn2">no</b></td><td><b class="nn2">no</b></td><td><b class="yy">yes</b></td><td><b class="yy">yes</b></td></tr><tr><th>Who can see it</th><td>that statement</td><td>everyone allowed</td><td>only you</td><td>that batch</td></tr><tr><th>Can have indexes</th><td><b class="nn2">no</b></td><td>indexed view only</td><td><b class="yy">yes</b></td><td>keys only</td></tr><tr><th>Best for</th><td>readable steps</td><td>logic many people share</td><td>big steps, used twice</td><td>a few rows</td></tr></tbody></table></div></section>
+<section class="st1"><h2>Syntax</h2><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">TABLE</span> <span class="va">#busy</span> (id <span class="kw">INT</span> <span class="kw">PRIMARY</span> <span class="kw">KEY</span>, agent <span class="kw">VARCHAR</span>(<span class="nu">50</span>));
+<span class="kw">INSERT</span> <span class="kw">INTO</span> <span class="va">#busy</span> <span class="kw">SELECT</span> id, agent <span class="kw">FROM</span> agents
+<span class="kw">WHERE</span> open_tickets &gt; <span class="nu">8</span>;
+
+<span class="kw">SELECT</span> * <span class="kw">INTO</span> <span class="va">#copy</span> <span class="kw">FROM</span> agents;    <span class="cm">-- shortcut</span>
+
+<span class="kw">DECLARE</span> <span class="va">@ids</span> <span class="kw">TABLE</span> (id <span class="kw">INT</span> <span class="kw">PRIMARY</span> <span class="kw">KEY</span>);
+<span class="kw">INSERT</span> <span class="kw">INTO</span> <span class="va">@ids</span> <span class="kw">VALUES</span> (<span class="nu">1</span>), (<span class="nu">6</span>);
+
+<span class="kw">DROP</span> <span class="kw">TABLE</span> <span class="kw">IF</span> <span class="kw">EXISTS</span> <span class="va">#busy</span>;</code></pre><p class="tipx"><b>Remember</b> #temp survives GO and can be indexed. @table variables end with the batch: use them for a few rows.</p></section>
+<section class="st1"><h2>Practice questions</h2><div class="q1"><p><span class="lvb e">Easy</span> Copy the <code>id</code> and <code>agent</code> of agents hired before 2015 into <code>#veterans</code>, then return everything from it.</p><details class="rv"><summary>Hint</summary><p>SELECT id, agent INTO #veterans FROM agents WHERE …; then SELECT * FROM #veterans;</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">SELECT</span> id, agent <span class="kw">INTO</span> <span class="va">#veterans</span>
+<span class="kw">FROM</span> agents
+<span class="kw">WHERE</span> hire_year &lt; <span class="nu">2015</span>;
+<span class="kw">SELECT</span> *
+<span class="kw">FROM</span> <span class="va">#veterans</span>;</code></pre></details><a href="/#practice/temp-1">Solve it in the editor</a></div><div class="q1"><p><span class="lvb m">Medium</span> Store the total hours per agent (<code>agent_id</code>, <code>hours</code>) in <code>#hours</code>, then return the <code>agent</code> names with more than 2 hours.</p><details class="rv"><summary>Hint</summary><p>First SELECT … INTO #hours … GROUP BY agent_id; then join #hours to agents.</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">SELECT</span> agent_id, <span class="fn">SUM</span>(hours) <span class="kw">AS</span> hours <span class="kw">INTO</span> <span class="va">#hours</span>
+<span class="kw">FROM</span> ticket_work
+<span class="kw">GROUP</span> <span class="kw">BY</span> agent_id;
+<span class="kw">SELECT</span> a.agent
+<span class="kw">FROM</span> agents a
+<span class="kw">JOIN</span> <span class="va">#hours</span> h <span class="kw">ON</span> h.agent_id = a.id
+<span class="kw">WHERE</span> h.hours &gt; <span class="nu">2</span>;</code></pre></details><a href="/#practice/temp-2">Solve it in the editor</a></div><div class="q1"><p><span class="lvb h">Hard</span> Declare a table variable <code>@vip</code> with a column <code>customer_id INT PRIMARY KEY</code>. Fill it with customers who have 2 or more tickets. Then return the <code>id</code> and <code>status</code> of all their tickets.</p><details class="rv"><summary>Hint</summary><p>INSERT INTO @vip SELECT customer_id … GROUP BY … HAVING COUNT(*) &gt;= 2, with customer_id IS NOT NULL.</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">DECLARE</span> <span class="va">@vip</span> <span class="kw">TABLE</span> (customer_id <span class="kw">INT</span> <span class="kw">PRIMARY</span> <span class="kw">KEY</span>);
+<span class="kw">INSERT</span> <span class="kw">INTO</span> <span class="va">@vip</span> <span class="kw">SELECT</span> customer_id
+<span class="kw">FROM</span> tickets
+<span class="kw">WHERE</span> customer_id <span class="kw">IS</span> <span class="kw">NOT</span> <span class="kw">NULL</span>
+<span class="kw">GROUP</span> <span class="kw">BY</span> customer_id
+<span class="kw">HAVING</span> <span class="fn">COUNT</span>(*) &gt;= <span class="nu">2</span>;
+<span class="kw">SELECT</span> t.id, t.status
+<span class="kw">FROM</span> tickets t
+<span class="kw">JOIN</span> <span class="va">@vip</span> v <span class="kw">ON</span> v.customer_id = t.customer_id;</code></pre></details><a href="/#practice/temp-3">Solve it in the editor</a></div></section>
+<p class="rel">Step by step: <a href="/learn/temp-tables/">the lesson “Temporary tables”</a></p>
+<nav class="pn" aria-label="Topics"><a href="/cheatsheet/view/"><small>Previous topic</small>Views</a><a class="nx" href="/cheatsheet/vars/"><small>Next topic</small>Variables, IF and WHILE</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

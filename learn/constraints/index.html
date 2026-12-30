@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keys and constraints: SQL Server lesson with examples | SQL Field Guide</title>
+<meta name="description" content="Constraints let the database reject bad data before it&#39;s stored: PRIMARY KEY: unique id per row.">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/learn/constraints/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="Keys and constraints: SQL Server lesson with examples">
+<meta property="og:description" content="Constraints let the database reject bad data before it&#39;s stored: PRIMARY KEY: unique id per row.">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/learn/constraints/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Lessons","item":"https://sql-field-guide.vercel.app/learn/"},{"@type":"ListItem","position":3,"name":"Keys and constraints","item":"https://sql-field-guide.vercel.app/learn/constraints/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/" class="on">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/learn/">Lessons</a><span aria-hidden="true">›</span><span aria-current="page">Keys and constraints</span></nav>
+<article><p class="ey">Intermediate · Lesson 34 of 90</p><h1>Keys and constraints</h1>
+<div class="cta"><a class="btn pri" href="/#constraints">Open the interactive lesson</a><span>Watch each query run, change it, and run it again. Free, no sign-up.</span></div>
+<section class="st1"><h2><span>1</span>The table keeps the rules</h2>
+<div class="txt"><p>Constraints let the database reject bad data before it's stored:</p><ul><li><code>PRIMARY KEY</code>: unique id per row. <code>IDENTITY(1,1)</code> lets SQL Server number the rows itself: start at 1, add 1.</li><li><code>NOT NULL</code>: a value is required.</li><li><code>CHECK (…)</code>: any rule written as a condition.</li><li><code>REFERENCES tickets(id)</code>: the ticket must exist.</li></ul></div><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">TABLE</span> feedback (
+  id <span class="kw">INT</span> <span class="kw">IDENTITY</span>(<span class="nu">1</span>,<span class="nu">1</span>) <span class="kw">PRIMARY</span> <span class="kw">KEY</span>,
+  ticket_id <span class="kw">INT</span> <span class="kw">NOT</span> <span class="kw">NULL</span> <span class="kw">REFERENCES</span> tickets(id),
+  score <span class="kw">INT</span> <span class="kw">NOT</span> <span class="kw">NULL</span> <span class="kw">CHECK</span> (score <span class="kw">BETWEEN</span> <span class="nu">1</span> <span class="kw">AND</span> <span class="nu">5</span>),
+  comment <span class="kw">VARCHAR</span>(<span class="nu">200</span>)
+);</code></pre><div class="out"><h3>Result</h3><p class="rs">The table afterwards</p><div class="card db"><div class="chd"><span class="tic"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1.5h12v11H1zM1 5h12M1 8.5h12M5 1.5v11" fill="none" stroke="#fff" stroke-width="1.3"/></svg></span><b>feedback</b><span class="cnt">0 rows</span></div>
+ <div class="tw"><table><thead><tr><th class="on">id</th><th class="on">ticket_id</th><th class="on">score</th><th class="on">comment</th></tr></thead><tbody></tbody></table></div></div></div></section>
+<section class="st1"><h2><span>2</span>A valid row goes in</h2>
+<div class="txt"><p>Every rule passes, so the row is stored. <code>id</code> was left out: an <code>IDENTITY</code> column fills itself in.</p></div><pre class="sqlc"><code><span class="kw">INSERT</span> <span class="kw">INTO</span> feedback (ticket_id, score, comment)
+<span class="kw">VALUES</span> (<span class="nu">101</span>, <span class="nu">5</span>, <span class="st2">&#39;Fast and friendly&#39;</span>);</code></pre><div class="out"><h3>Result</h3><p class="rs">The table afterwards</p><div class="card db"><div class="chd"><span class="tic"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1.5h12v11H1zM1 5h12M1 8.5h12M5 1.5v11" fill="none" stroke="#fff" stroke-width="1.3"/></svg></span><b>feedback</b><span class="cnt">1 rows</span></div>
+ <div class="tw"><table><thead><tr><th class="">id</th><th class="on">ticket_id</th><th class="on">score</th><th class="on">comment</th></tr></thead><tbody><tr class="add" data-t="feedback" data-i="1"><td class="n">1</td><td class="n">101</td><td class="n">5</td><td class="">Fast and friendly</td></tr></tbody></table></div></div></div></section>
+<section class="st1"><h2><span>3</span>CHECK rejects a bad value</h2>
+<div class="txt"><p>A score of 9 breaks the <code>CHECK</code>. The insert fails and the table is unchanged, whichever app or person tried it.</p></div><pre class="sqlc"><code><span class="kw">INSERT</span> <span class="kw">INTO</span> feedback (ticket_id, score)
+<span class="kw">VALUES</span> (<span class="nu">102</span>, <span class="nu">9</span>);</code></pre><div class="out"><h3>Result</h3><div class="rerr"><b>Msg 547, Level 16, State 1, Line 1</b><br>The INSERT statement conflicted with the CHECK constraint &quot;CK__feedback__score&quot;. The conflict occurred in database &quot;helpdesk&quot;, table &quot;dbo.feedback&quot;, column &#39;score&#39;.<br>The table’s rules rejected this change: the constraint did its job.</div></div></section>
+<section class="st1"><h2><span>4</span>A foreign key rejects orphans</h2>
+<div class="txt"><p>There's no ticket 99, so the insert conflicts with the foreign key and fails. SQL Server checks this on every insert, update and delete.</p></div><pre class="sqlc"><code><span class="kw">INSERT</span> <span class="kw">INTO</span> feedback (ticket_id, score)
+<span class="kw">VALUES</span> (<span class="nu">99</span>, <span class="nu">4</span>);</code></pre><div class="out"><h3>Result</h3><div class="rerr"><b>Msg 547, Level 16, State 1, Line 1</b><br>The INSERT statement conflicted with the FOREIGN KEY constraint &quot;FK__feedback__ticket_id&quot;. The conflict occurred in database &quot;helpdesk&quot;, table &quot;dbo.tickets&quot;, column &#39;id&#39;.<br>The table’s rules rejected this change: the constraint did its job.</div></div></section>
+<section class="st1 yt"><h2><span>5</span>Your turn</h2><p class="task">Create a table named feedback with columns id (INT, primary key), ticket_id (INT that references tickets), score (INT from 1 to 5) and comment (VARCHAR(200)).</p>
+<details class="rv"><summary>Hint</summary><p>Four columns separated by commas; <code>score INT CHECK (score BETWEEN 1 AND 5)</code>.</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">TABLE</span> feedback (id <span class="kw">INT</span> <span class="kw">PRIMARY</span> <span class="kw">KEY</span>, ticket_id <span class="kw">INT</span> <span class="kw">REFERENCES</span> tickets(id), score <span class="kw">INT</span> <span class="kw">CHECK</span> (score <span class="kw">BETWEEN</span> <span class="nu">1</span> <span class="kw">AND</span> <span class="nu">5</span>), comment <span class="kw">VARCHAR</span>(<span class="nu">200</span>));</code></pre></details>
+<a class="btn pri" href="/#constraints-5">Write it and have it checked</a></section>
+
+<nav class="pn" aria-label="Lessons"><a href="/learn/create-table/"><small>Previous lesson</small>CREATE TABLE</a><a class="nx" href="/learn/alter-table/"><small>Next lesson</small>ALTER TABLE</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

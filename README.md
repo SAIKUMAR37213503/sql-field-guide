@@ -8,6 +8,9 @@ A visual SQL Server (T-SQL) course, from the first `SELECT` to stored procedures
 - **Playground:** a SQL Server style console with an object explorer, messages, a run log, query plans and 30 examples.
 - **Cheat sheet:** 42 topics, each as a picture with its syntax.
 - **Practice:** 143 questions by topic plus the top 50 interview questions. The learner's code runs and the result is checked.
+- **Question of the day:** one easy or medium question a day, with a streak saved in the browser.
+- **Readable pages:** every lesson and cheat sheet topic also has its own address (`/learn/…`, `/cheatsheet/…`) for search engines and sharing.
+- **Works offline:** it can be added to a phone's home screen.
 
 ## How it works
 
@@ -25,9 +28,11 @@ explained but not enforced, and backups, schemas and server administration are n
 python3 build.py
 ```
 
-This joins the files in `src/` into `index.html`.
+This joins the files in `src/` into `index.html`, then writes `learn/`, `cheatsheet/`, `site.css`, `sitemap.xml` and `robots.txt` from the
+same files, running every query to get its result. Don't edit those by hand. The pages need Node.js and, once,
+`npm install --no-save sql.js@1.10.3`. The site's address is set at the top of `build.py`.
 
 ## Publish
 
-The repository is connected to Vercel: every push to `main` publishes `index.html`. Run the build and commit `index.html`
-together with your changes in `src/`. Vercel only serves the finished page (see `.vercelignore`).
+The repository is connected to Vercel: every push to `main` publishes the site. Run the build and commit everything it
+writes together with your changes in `src/`. Vercel only serves the finished page (see `.vercelignore`).

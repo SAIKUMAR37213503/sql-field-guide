@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Many tables and CROSS JOIN: SQL Server lesson with examples | SQL Field Guide</title>
+<meta name="description" content="To go from tickets to agents you pass through ticket_work, the table that links them. A many-to-many relationship always needs a linking table like this…">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/learn/many-tables/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="Many tables and CROSS JOIN: SQL Server lesson with examples">
+<meta property="og:description" content="To go from tickets to agents you pass through ticket_work, the table that links them. A many-to-many relationship always needs a linking table like this…">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/learn/many-tables/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Lessons","item":"https://sql-field-guide.vercel.app/learn/"},{"@type":"ListItem","position":3,"name":"Many tables and CROSS JOIN","item":"https://sql-field-guide.vercel.app/learn/many-tables/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/" class="on">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/learn/">Lessons</a><span aria-hidden="true">›</span><span aria-current="page">Many tables and CROSS JOIN</span></nav>
+<article><p class="ey">Beginner · Lesson 20 of 90</p><h1>Many tables and CROSS JOIN</h1>
+<div class="cta"><a class="btn pri" href="/#many-tables">Open the interactive lesson</a><span>Watch each query run, change it, and run it again. Free, no sign-up.</span></div>
+<section class="st1"><h2><span>1</span>One join at a time</h2>
+<div class="txt"><p>To go from tickets to agents you pass through <code>ticket_work</code>, the table that links them. A <b>many-to-many</b> relationship always needs a linking table like this one.</p><p>Each <code>JOIN … ON</code> adds one more table to the row built so far.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> t.id, a.agent <span class="kw">AS</span> name, w.hours, t.status
+<span class="kw">FROM</span> tickets t
+<span class="kw">JOIN</span> ticket_work w <span class="kw">ON</span> w.ticket_id = t.id
+<span class="kw">JOIN</span> agents a <span class="kw">ON</span> a.id = w.agent_id;</code></pre><div class="out"><h3>Result</h3><p class="rn">20 rows, the first 12 shown</p><div class="tw"><table><thead><tr><th>id</th><th>name</th><th>hours</th><th>status</th></tr></thead><tbody><tr><td class="n">101</td><td class="">Aisha Rahman</td><td class="n">1</td><td class="">resolved</td></tr><tr><td class="n">101</td><td class="">Isha Verma</td><td class="n">2</td><td class="">resolved</td></tr><tr><td class="n">102</td><td class="">Carmen Diaz</td><td class="n">1</td><td class="">resolved</td></tr><tr><td class="n">103</td><td class="">Elena Novak</td><td class="n">1</td><td class="">resolved</td></tr><tr><td class="n">103</td><td class="">Bruno Costa</td><td class="n">1</td><td class="">resolved</td></tr><tr><td class="n">104</td><td class="">Grace Kim</td><td class="n">1</td><td class="">resolved</td></tr><tr><td class="n">105</td><td class="">Hugo Laurent</td><td class="n">1</td><td class="">resolved</td></tr><tr><td class="n">105</td><td class="">Aisha Rahman</td><td class="n">1</td><td class="">resolved</td></tr><tr><td class="n">106</td><td class="">Jonas Berg</td><td class="n">1</td><td class="">reopened</td></tr><tr><td class="n">107</td><td class="">Felix Wong</td><td class="n">2</td><td class="">resolved</td></tr><tr><td class="n">108</td><td class="">Dev Malhotra</td><td class="n">1</td><td class="">resolved</td></tr><tr><td class="n">108</td><td class="">Kofi Mensah</td><td class="n">1</td><td class="">resolved</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>2</span>Mix INNER and LEFT</h2>
+<div class="txt"><p>Ticket 115 has no customer, so the customer join is a <code>LEFT JOIN</code> and the ticket survives. Once you start with a <code>LEFT JOIN</code>, keep later joins on that branch <code>LEFT</code> too, or an inner join will throw the NULL rows away again.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> t.id, c.name, a.agent, t.status
+<span class="kw">FROM</span> tickets t
+<span class="kw">LEFT</span> <span class="kw">JOIN</span> customers c <span class="kw">ON</span> c.id = t.customer_id
+<span class="kw">JOIN</span> ticket_work w <span class="kw">ON</span> w.ticket_id = t.id
+<span class="kw">JOIN</span> agents a <span class="kw">ON</span> a.id = w.agent_id;</code></pre><div class="out"><h3>Result</h3><p class="rn">20 rows, the first 12 shown</p><div class="tw"><table><thead><tr><th>id</th><th>name</th><th>agent</th><th>status</th></tr></thead><tbody><tr><td class="n">101</td><td class="">Ava Patel</td><td class="">Aisha Rahman</td><td class="">resolved</td></tr><tr><td class="n">101</td><td class="">Ava Patel</td><td class="">Isha Verma</td><td class="">resolved</td></tr><tr><td class="n">102</td><td class="">Ben Okafor</td><td class="">Carmen Diaz</td><td class="">resolved</td></tr><tr><td class="n">103</td><td class="">Ava Patel</td><td class="">Elena Novak</td><td class="">resolved</td></tr><tr><td class="n">103</td><td class="">Ava Patel</td><td class="">Bruno Costa</td><td class="">resolved</td></tr><tr><td class="n">104</td><td class="">Chloe Martin</td><td class="">Grace Kim</td><td class="">resolved</td></tr><tr><td class="n">105</td><td class="">Diego Ruiz</td><td class="">Hugo Laurent</td><td class="">resolved</td></tr><tr><td class="n">105</td><td class="">Diego Ruiz</td><td class="">Aisha Rahman</td><td class="">resolved</td></tr><tr><td class="n">106</td><td class="">Emma Chen</td><td class="">Jonas Berg</td><td class="">reopened</td></tr><tr><td class="n">107</td><td class="">Ben Okafor</td><td class="">Felix Wong</td><td class="">resolved</td></tr><tr><td class="n">108</td><td class="">Farah Khan</td><td class="">Dev Malhotra</td><td class="">resolved</td></tr><tr><td class="n">108</td><td class="">Farah Khan</td><td class="">Kofi Mensah</td><td class="">resolved</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>3</span>CROSS JOIN: every combination</h2>
+<div class="txt"><p>No <code>ON</code>: every row of one side meets every row of the other. 4 hubs × 5 statuses = 20 rows. It's how you build a complete grid.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> h.city, s.status
+<span class="kw">FROM</span> support_hubs h
+<span class="kw">CROSS</span> <span class="kw">JOIN</span> (<span class="kw">SELECT</span> <span class="kw">DISTINCT</span> status <span class="kw">FROM</span> tickets) <span class="kw">AS</span> s;</code></pre><div class="out"><h3>Result</h3><p class="rn">20 rows, the first 12 shown</p><div class="tw"><table><thead><tr><th>city</th><th>status</th></tr></thead><tbody><tr><td class="">Austin</td><td class="">resolved</td></tr><tr><td class="">Austin</td><td class="">reopened</td></tr><tr><td class="">Austin</td><td class="">escalated</td></tr><tr><td class="">Austin</td><td class="">open</td></tr><tr><td class="">Austin</td><td class="">duplicate</td></tr><tr><td class="">Chicago</td><td class="">resolved</td></tr><tr><td class="">Chicago</td><td class="">reopened</td></tr><tr><td class="">Chicago</td><td class="">escalated</td></tr><tr><td class="">Chicago</td><td class="">open</td></tr><tr><td class="">Chicago</td><td class="">duplicate</td></tr><tr><td class="">Portland</td><td class="">resolved</td></tr><tr><td class="">Portland</td><td class="">reopened</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>4</span>A grid shows the zeros</h2>
+<div class="txt"><p>A plain <code>GROUP BY</code> can't show a team and year with no hires, because no row exists to count. Build the grid first, then <code>LEFT JOIN</code> the facts: missing combinations count as 0.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> s.team, y.hire_year, <span class="fn">COUNT</span>(a.id) <span class="kw">AS</span> hired
+<span class="kw">FROM</span> (<span class="kw">SELECT</span> <span class="kw">DISTINCT</span> team <span class="kw">FROM</span> agents) <span class="kw">AS</span> s
+<span class="kw">CROSS</span> <span class="kw">JOIN</span> (<span class="kw">SELECT</span> <span class="kw">DISTINCT</span> hire_year <span class="kw">FROM</span> agents <span class="kw">WHERE</span> hire_year &gt;= <span class="nu">2020</span>) <span class="kw">AS</span> y
+<span class="kw">LEFT</span> <span class="kw">JOIN</span> agents a <span class="kw">ON</span> a.team = s.team <span class="kw">AND</span> a.hire_year = y.hire_year
+<span class="kw">GROUP</span> <span class="kw">BY</span> s.team, y.hire_year
+<span class="kw">ORDER</span> <span class="kw">BY</span> s.team, y.hire_year;</code></pre><div class="out"><h3>Result</h3><p class="rn">20 rows, the first 12 shown</p><div class="tw"><table><thead><tr><th>team</th><th>hire_year</th><th>hired</th></tr></thead><tbody><tr><td class="">Billing</td><td class="n">2020</td><td class="n">0</td></tr><tr><td class="">Billing</td><td class="n">2021</td><td class="n">0</td></tr><tr><td class="">Billing</td><td class="n">2022</td><td class="n">1</td></tr><tr><td class="">Billing</td><td class="n">2023</td><td class="n">0</td></tr><tr><td class="">Billing</td><td class="n">2024</td><td class="n">0</td></tr><tr><td class="">Engineering</td><td class="n">2020</td><td class="n">1</td></tr><tr><td class="">Engineering</td><td class="n">2021</td><td class="n">1</td></tr><tr><td class="">Engineering</td><td class="n">2022</td><td class="n">0</td></tr><tr><td class="">Engineering</td><td class="n">2023</td><td class="n">1</td></tr><tr><td class="">Engineering</td><td class="n">2024</td><td class="n">0</td></tr><tr><td class="">Onboarding</td><td class="n">2020</td><td class="n">0</td></tr><tr><td class="">Onboarding</td><td class="n">2021</td><td class="n">0</td></tr></tbody></table></div></div></section>
+<section class="st1 yt"><h2><span>5</span>Your turn</h2><p class="task">List every worked ticket’s id, the customer’s name and the agent’s name (tickets with a customer only).</p>
+<details class="rv"><summary>Hint</summary><p>Three joins: customers on <code>t.customer_id</code>, ticket_work on <code>w.ticket_id</code>, agents on <code>w.agent_id</code>.</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">SELECT</span> t.id, c.name, a.agent
+<span class="kw">FROM</span> tickets t
+<span class="kw">JOIN</span> customers c <span class="kw">ON</span> c.id = t.customer_id
+<span class="kw">JOIN</span> ticket_work w <span class="kw">ON</span> w.ticket_id = t.id
+<span class="kw">JOIN</span> agents a <span class="kw">ON</span> a.id = w.agent_id;</code></pre></details>
+<a class="btn pri" href="/#many-tables-5">Write it and have it checked</a></section>
+
+<nav class="pn" aria-label="Lessons"><a href="/learn/exists/"><small>Previous lesson</small>EXISTS and NOT EXISTS</a><a class="nx" href="/learn/aggregate-functions/"><small>Next lesson</small>COUNT, SUM, AVG, MIN, MAX</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

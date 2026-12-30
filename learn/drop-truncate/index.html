@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DELETE, TRUNCATE or DROP: SQL Server lesson with examples | SQL Field Guide</title>
+<meta name="description" content="DELETE removes rows, TRUNCATE empties the table, DROP removes the table itself. They look similar and behave very differently.">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/learn/drop-truncate/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="DELETE, TRUNCATE or DROP: SQL Server lesson with examples">
+<meta property="og:description" content="DELETE removes rows, TRUNCATE empties the table, DROP removes the table itself. They look similar and behave very differently.">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/learn/drop-truncate/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Lessons","item":"https://sql-field-guide.vercel.app/learn/"},{"@type":"ListItem","position":3,"name":"DELETE, TRUNCATE or DROP","item":"https://sql-field-guide.vercel.app/learn/drop-truncate/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/" class="on">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/learn/">Lessons</a><span aria-hidden="true">›</span><span aria-current="page">DELETE, TRUNCATE or DROP</span></nav>
+<article><p class="ey">Intermediate · Lesson 36 of 90</p><h1>DELETE, TRUNCATE or DROP</h1>
+<div class="cta"><a class="btn pri" href="/#drop-truncate">Open the interactive lesson</a><span>Watch each query run, change it, and run it again. Free, no sign-up.</span></div>
+<section class="st1"><h2><span>1</span>Three ways to remove</h2>
+<div class="txt"><p><code>DELETE</code> removes rows, <code>TRUNCATE</code> empties the table, <code>DROP</code> removes the table itself. They look similar and behave very differently.</p></div><div class="pic"><table class="cmp"><thead><tr><th></th><th>DELETE</th><th>TRUNCATE TABLE</th><th>DROP TABLE</th></tr></thead><tbody><tr><th>Removes</th><td>the rows you choose</td><td>every row</td><td>rows <b>and</b> the table</td></tr><tr><th>WHERE</th><td><b class="yy">yes</b></td><td><b class="nn2">no</b></td><td><b class="nn2">no</b></td></tr><tr><th>Identity</th><td>keeps counting</td><td>starts again</td><td>gone</td></tr><tr><th>Triggers</th><td>fire</td><td>don’t fire</td><td>don’t fire</td></tr><tr><th>Speed on big tables</th><td>slow, logs each row</td><td>fast</td><td>fast</td></tr><tr><th>Can be rolled back</th><td><b class="yy">yes</b></td><td><b class="yy">yes</b></td><td><b class="yy">yes</b></td></tr></tbody></table></div></section>
+<section class="st1"><h2><span>2</span>DELETE picks rows</h2>
+<div class="txt"><p><code>DELETE</code> can have a <code>WHERE</code>, fires triggers and logs every row. The identity counter carries on from where it was.</p></div><pre class="sqlc"><code><span class="kw">DELETE</span> <span class="kw">FROM</span> import_log
+<span class="kw">WHERE</span> line <span class="kw">LIKE</span> <span class="st2">&#39;skipped%&#39;</span>;</code></pre><div class="out"><h3>Result</h3><p class="rs">The table afterwards</p><div class="card db"><div class="chd"><span class="tic"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1.5h12v11H1zM1 5h12M1 8.5h12M5 1.5v11" fill="none" stroke="#fff" stroke-width="1.3"/></svg></span><b>import_log</b><span class="cnt">3 rows</span></div>
+ <div class="tw"><table><thead><tr><th class="">id</th><th class="on">line</th></tr></thead><tbody><tr class="" data-t="import_log" data-i="1"><td class="n">1</td><td class="">read 120 rows</td></tr><tr class="del" data-t="import_log" data-i="2"><td class="n">2</td><td class="">skipped 3 rows</td></tr><tr class="" data-t="import_log" data-i="3"><td class="n">3</td><td class="">wrote 117 rows</td></tr><tr class="" data-t="import_log" data-i="4"><td class="n">4</td><td class="">done</td></tr></tbody></table></div></div></div></section>
+<section class="st1"><h2><span>3</span>TRUNCATE empties it at once</h2>
+<div class="txt"><p><code>TRUNCATE TABLE</code> has no <code>WHERE</code>. It frees whole pages instead of logging rows, so it's fast on huge tables, and it <b>resets the identity</b>: the new row is number 1 again.</p><p>It isn't allowed when a foreign key points at the table. Inside a transaction it can still be rolled back.</p></div><pre class="sqlc"><code><span class="kw">TRUNCATE</span> <span class="kw">TABLE</span> import_log;
+
+<span class="kw">INSERT</span> <span class="kw">INTO</span> <span class="fn">import_log</span> (line) <span class="kw">VALUES</span> (<span class="st2">&#39;fresh start&#39;</span>);
+
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> import_log;</code></pre><div class="out"><h3>Result</h3><p class="rn">1 row</p><div class="tw"><table><thead><tr><th>id</th><th>line</th></tr></thead><tbody><tr><td class="n">1</td><td class="">fresh start</td></tr></tbody></table></div><p class="rs">The table afterwards</p><div class="card db"><div class="chd"><span class="tic"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1.5h12v11H1zM1 5h12M1 8.5h12M5 1.5v11" fill="none" stroke="#fff" stroke-width="1.3"/></svg></span><b>import_log</b><span class="cnt">1 rows</span></div>
+ <div class="tw"><table><thead><tr><th class="on">id</th><th class="on">line</th></tr></thead><tbody><tr class="" data-t="import_log" data-i="1"><td class="n">1</td><td class=" chg">fresh start</td></tr><tr class="del" data-t="import_log" data-i="3"><td class="n">3</td><td class="">wrote 117 rows</td></tr><tr class="del" data-t="import_log" data-i="4"><td class="n">4</td><td class="">done</td></tr></tbody></table></div></div></div></section>
+<section class="st1"><h2><span>4</span>DROP removes the table</h2>
+<div class="txt"><p>Structure, rows, indexes and permissions all go. <code>IF EXISTS</code> keeps a script from failing when the table isn't there, so it can be run twice.</p></div><pre class="sqlc"><code><span class="kw">DROP</span> <span class="kw">TABLE</span> <span class="kw">IF</span> <span class="kw">EXISTS</span> import_log;
+
+<span class="kw">SELECT</span> TABLE_NAME
+<span class="kw">FROM</span> INFORMATION_SCHEMA.TABLES;</code></pre><div class="out"><h3>Result</h3><p class="rn">6 rows</p><div class="tw"><table><thead><tr><th>TABLE_NAME</th></tr></thead><tbody><tr><td class="">customers</td></tr><tr><td class="">agents</td></tr><tr><td class="">tickets</td></tr><tr><td class="">ticket_work</td></tr><tr><td class="">csat</td></tr><tr><td class="">support_hubs</td></tr></tbody></table></div></div></section>
+<section class="st1 yt"><h2><span>5</span>Your turn</h2><p class="task">Empty import_log with the statement that also resets the identity, then insert one row with the line new run.</p>
+<details class="rv"><summary>Hint</summary><p><code>TRUNCATE TABLE import_log;</code> then an <code>INSERT</code>. With <code>DELETE</code> the new id would be 5.</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">TRUNCATE</span> <span class="kw">TABLE</span> import_log;
+<span class="kw">INSERT</span> <span class="kw">INTO</span> <span class="fn">import_log</span> (line) <span class="kw">VALUES</span> (<span class="st2">&#39;new run&#39;</span>);</code></pre></details>
+<a class="btn pri" href="/#drop-truncate-5">Write it and have it checked</a></section>
+
+<nav class="pn" aria-label="Lessons"><a href="/learn/alter-table/"><small>Previous lesson</small>ALTER TABLE</a><a class="nx" href="/learn/select-into/"><small>Next lesson</small>SELECT INTO: a table from a query (CTAS)</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

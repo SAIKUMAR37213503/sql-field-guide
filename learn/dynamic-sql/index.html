@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic SQL, safely: SQL Server lesson with examples | SQL Field Guide</title>
+<meta name="description" content="A variable can hold a value, but not a column or table name. When the user picks the column, you build the query as text and run it with sp_executesql.">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/learn/dynamic-sql/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="Dynamic SQL, safely: SQL Server lesson with examples">
+<meta property="og:description" content="A variable can hold a value, but not a column or table name. When the user picks the column, you build the query as text and run it with sp_executesql.">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/learn/dynamic-sql/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Lessons","item":"https://sql-field-guide.vercel.app/learn/"},{"@type":"ListItem","position":3,"name":"Dynamic SQL, safely","item":"https://sql-field-guide.vercel.app/learn/dynamic-sql/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/" class="on">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/learn/">Lessons</a><span aria-hidden="true">›</span><span aria-current="page">Dynamic SQL, safely</span></nav>
+<article><p class="ey">Advanced · Lesson 60 of 90</p><h1>Dynamic SQL, safely</h1>
+<div class="cta"><a class="btn pri" href="/#dynamic-sql">Open the interactive lesson</a><span>Watch each query run, change it, and run it again. Free, no sign-up.</span></div>
+<section class="st1"><h2><span>1</span>Build a query as text</h2>
+<div class="txt"><p>A variable can hold a value, but not a column or table name. When the user picks the column, you build the query as text and run it with <code>sp_executesql</code>.</p><p><code>QUOTENAME</code> wraps the name in brackets, so nobody can smuggle code in through it. <code>PRINT</code> the text first when something goes wrong.</p></div><pre class="sqlc"><code><span class="kw">DECLARE</span> <span class="va">@col</span> <span class="kw">SYSNAME</span> = N<span class="st2">&#39;hourly_rate&#39;</span>;
+<span class="kw">DECLARE</span> <span class="va">@sql</span> <span class="kw">NVARCHAR</span>(MAX) =
+  N<span class="st2">&#39;SELECT agent, &#39;</span> + <span class="fn">QUOTENAME</span>(<span class="va">@col</span>)
+  + N<span class="st2">&#39; FROM agents ORDER BY &#39;</span> + <span class="fn">QUOTENAME</span>(<span class="va">@col</span>) + N<span class="st2">&#39; DESC;&#39;</span>;
+
+<span class="kw">PRINT</span> <span class="va">@sql</span>;
+<span class="kw">EXEC</span> sp_executesql <span class="va">@sql</span>;</code></pre><div class="out"><h3>Result</h3><p class="rn">12 rows</p><div class="tw"><table><thead><tr><th>agent</th><th>hourly_rate</th></tr></thead><tbody><tr><td class="">Jonas Berg</td><td class="n">29.90</td></tr><tr><td class="">Carmen Diaz</td><td class="n">24.00</td></tr><tr><td class="">Hugo Laurent</td><td class="n">21.00</td></tr><tr><td class="">Bruno Costa</td><td class="n">18.50</td></tr><tr><td class="">Lina Haddad</td><td class="n">17.30</td></tr><tr><td class="">Elena Novak</td><td class="n">16.75</td></tr><tr><td class="">Aisha Rahman</td><td class="n">14.99</td></tr><tr><td class="">Felix Wong</td><td class="n">13.40</td></tr><tr><td class="">Kofi Mensah</td><td class="n">12.60</td></tr><tr><td class="">Dev Malhotra</td><td class="n">11.25</td></tr><tr><td class="">Grace Kim</td><td class="n">9.99</td></tr><tr><td class="">Isha Verma</td><td class="n">8.95</td></tr></tbody></table></div><p class="rs">Messages</p><div class="msgs"><div class="p">SELECT agent, [hourly_rate] FROM agents ORDER BY [hourly_rate] DESC;</div><div class="i">(12 rows affected)</div></div></div></section>
+<section class="st1"><h2><span>2</span>The hole: SQL injection</h2>
+<div class="txt"><p>Someone typed <code>x' OR 1 = 1 --</code> into the search box. Glued into the text, it became part of the <b>code</b>: the condition is always true and every agent leaks out. This attack is still one of the most common on the web.</p></div><pre class="sqlc"><code><span class="kw">DECLARE</span> <span class="va">@typed</span> <span class="kw">VARCHAR</span>(<span class="nu">100</span>) = <span class="st2">&#39;x&#39;&#39; OR 1 = 1 --&#39;</span>;
+<span class="kw">DECLARE</span> <span class="va">@sql</span> <span class="kw">NVARCHAR</span>(MAX) =
+  N<span class="st2">&#39;SELECT agent, lead FROM agents WHERE team = &#39;&#39;&#39;</span>
+  + <span class="va">@typed</span> + N<span class="st2">&#39;&#39;&#39;;&#39;</span>;
+
+<span class="kw">PRINT</span> <span class="va">@sql</span>;
+<span class="kw">EXEC</span> (<span class="va">@sql</span>);</code></pre><div class="out"><h3>Result</h3><p class="rn">12 rows</p><div class="tw"><table><thead><tr><th>agent</th><th>lead</th></tr></thead><tbody><tr><td class="">Aisha Rahman</td><td class="">Mara Quinn</td></tr><tr><td class="">Bruno Costa</td><td class="">Leo Hart</td></tr><tr><td class="">Carmen Diaz</td><td class="">Priya Nair</td></tr><tr><td class="">Dev Malhotra</td><td class="">Sam Cole</td></tr><tr><td class="">Elena Novak</td><td class="">Mara Quinn</td></tr><tr><td class="">Felix Wong</td><td class="">Dana Brooks</td></tr><tr><td class="">Grace Kim</td><td class="">Leo Hart</td></tr><tr><td class="">Hugo Laurent</td><td class="">Omar Fadel</td></tr><tr><td class="">Isha Verma</td><td class="">June Park</td></tr><tr><td class="">Jonas Berg</td><td class="">Priya Nair</td></tr><tr><td class="">Kofi Mensah</td><td class="">Sam Cole</td></tr><tr><td class="">Lina Haddad</td><td class="">Omar Fadel</td></tr></tbody></table></div><p class="rs">Messages</p><div class="msgs"><div class="p">SELECT agent, lead FROM agents WHERE team = &#39;x&#39; OR 1 = 1 --&#39;;</div><div class="i">(12 rows affected)</div></div></div></section>
+<section class="st1"><h2><span>3</span>The fix: parameters</h2>
+<div class="txt"><p>Now the text of the query is fixed and the value travels separately. SQL Server looks for a team literally named <code>x' OR 1 = 1 --</code> and finds none. <b>Values go in parameters, always.</b> App code follows the same rule.</p></div><pre class="sqlc"><code><span class="kw">DECLARE</span> <span class="va">@typed</span> <span class="kw">VARCHAR</span>(<span class="nu">100</span>) = <span class="st2">&#39;x&#39;&#39; OR 1 = 1 --&#39;</span>;
+
+<span class="kw">EXEC</span> sp_executesql
+  N<span class="st2">&#39;SELECT agent, lead FROM agents WHERE team = @team;&#39;</span>,
+  N<span class="st2">&#39;@team VARCHAR(100)&#39;</span>,
+  <span class="va">@team</span> = <span class="va">@typed</span>;</code></pre><div class="out"><h3>Result</h3><p class="rn">0 rows</p><div class="empty">0 rows. The query ran, but nothing matched.</div></div></section>
+<section class="st1 yt"><h2><span>4</span>Your turn</h2><p class="task">Use sp_executesql with a parameter named @t (VARCHAR(30)) to return the agent column of the agents in team Billing.</p>
+<details class="rv"><summary>Hint</summary><p>First text: <code>WHERE team = @t</code>. Last line: <code>@t = 'Billing'</code></p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">EXEC</span> sp_executesql N<span class="st2">&#39;SELECT agent FROM agents WHERE team = @t;&#39;</span>, N<span class="st2">&#39;@t VARCHAR(30)&#39;</span>, <span class="va">@t</span> = <span class="st2">&#39;Billing&#39;</span>;</code></pre></details>
+<a class="btn pri" href="/#dynamic-sql-4">Write it and have it checked</a></section>
+<p class="rel">On one page: <a href="/cheatsheet/dyn/">Dynamic SQL and injection, the cheat sheet picture and syntax</a></p>
+<nav class="pn" aria-label="Lessons"><a href="/learn/error-handling/"><small>Previous lesson</small>TRY … CATCH and THROW</a><a class="nx" href="/learn/cursors/"><small>Next lesson</small>Cursors, and why to avoid them</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

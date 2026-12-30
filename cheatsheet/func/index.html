@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Functions: T-SQL cheat sheet with syntax | SQL Field Guide</title>
+<meta name="description" content="Scalar functions return one value. Table functions return rows, like a view with parameters. Call a scalar function with its schema: dbo.fn_yearly(…).">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/cheatsheet/func/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="Functions: T-SQL cheat sheet with syntax">
+<meta property="og:description" content="Scalar functions return one value. Table functions return rows, like a view with parameters. Call a scalar function with its schema: dbo.fn_yearly(…).">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/cheatsheet/func/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Cheat sheet","item":"https://sql-field-guide.vercel.app/cheatsheet/"},{"@type":"ListItem","position":3,"name":"Functions","item":"https://sql-field-guide.vercel.app/cheatsheet/func/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/" class="on">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/cheatsheet/">Cheat sheet</a><span aria-hidden="true">›</span><span aria-current="page">Functions</span></nav>
+<article><p class="ey">Cheat sheet · Programming in T-SQL</p><h1>Functions</h1><p class="lede">Scalar functions return one value. Table functions return rows, like a view with parameters.</p>
+<section class="st1"><h2>The picture</h2><div class="pic"><table class="cmp"><thead><tr><th></th><th>Function</th><th>Procedure</th></tr></thead><tbody><tr><th>Call it with</th><td>SELECT dbo.fn(…)</td><td>EXEC usp_…</td></tr><tr><th>Inside a query</th><td><b class="yy">yes</b></td><td><b class="nn2">no</b></td></tr><tr><th>Returns</th><td>one value or one table</td><td>any number of results</td></tr><tr><th>May change data</th><td><b class="nn2">no</b></td><td><b class="yy">yes</b></td></tr><tr><th>Transactions, TRY … CATCH</th><td><b class="nn2">no</b></td><td><b class="yy">yes</b></td></tr><tr><th>Parameters that send back</th><td><b class="nn2">no</b></td><td>OUTPUT</td></tr></tbody></table></div></section>
+<section class="st1"><h2>Syntax</h2><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">FUNCTION</span> dbo.<span class="fn">fn_yearly</span> (<span class="va">@rate</span> <span class="kw">DECIMAL</span>(<span class="nu">5</span>,<span class="nu">2</span>))
+<span class="kw">RETURNS</span> <span class="kw">DECIMAL</span>(<span class="nu">10</span>,<span class="nu">2</span>)
+<span class="kw">AS</span>
+<span class="kw">BEGIN</span>
+  <span class="kw">RETURN</span> <span class="va">@rate</span> * <span class="nu">2000</span>;
+<span class="kw">END</span>;
+<span class="kw">GO</span>
+<span class="kw">SELECT</span> agent, dbo.<span class="fn">fn_yearly</span>(hourly_rate) <span class="kw">AS</span> pay <span class="kw">FROM</span> agents;
+<span class="kw">GO</span>
+<span class="kw">CREATE</span> <span class="kw">FUNCTION</span> dbo.<span class="fn">fn_team</span> (<span class="va">@team</span> <span class="kw">VARCHAR</span>(<span class="nu">30</span>))
+<span class="kw">RETURNS</span> <span class="kw">TABLE</span>
+<span class="kw">AS</span> <span class="kw">RETURN</span> (<span class="kw">SELECT</span> id, agent <span class="kw">FROM</span> agents <span class="kw">WHERE</span> team = <span class="va">@team</span>);
+<span class="kw">GO</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> dbo.<span class="fn">fn_team</span>(<span class="st2">&#39;Billing&#39;</span>);</code></pre><p class="tipx"><b>Remember</b> Call a scalar function with its schema: dbo.fn_yearly(…). Prefer inline table functions: they are much faster.</p></section>
+<section class="st1"><h2>Practice questions</h2><div class="q1"><p><span class="lvb e">Easy</span> Create a function <code>dbo.fn_double</code> that takes <code>@n INT</code> and returns it times 2 (INT).</p><details class="rv"><summary>Hint</summary><p>RETURNS INT AS BEGIN RETURN @n * 2; END;</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">FUNCTION</span> dbo.<span class="fn">fn_double</span> (<span class="va">@n</span> <span class="kw">INT</span>)
+<span class="kw">RETURNS</span> <span class="kw">INT</span>
+<span class="kw">AS</span>
+<span class="kw">BEGIN</span>
+  <span class="kw">RETURN</span> <span class="va">@n</span> * <span class="nu">2</span>;
+<span class="kw">END</span>;</code></pre></details><a href="/#practice/func-1">Solve it in the editor</a></div><div class="q1"><p><span class="lvb m">Medium</span> Create an inline table function <code>dbo.fn_tickets_between</code> with <code>@from DATE</code> and <code>@to DATE</code> that returns the <code>id</code> and <code>opened</code> of tickets opened in that range, both days included.</p><details class="rv"><summary>Hint</summary><p>RETURNS TABLE AS RETURN (SELECT … WHERE opened BETWEEN @from AND @to);</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">FUNCTION</span> dbo.<span class="fn">fn_tickets_between</span> (<span class="va">@from</span> <span class="kw">DATE</span>, <span class="va">@to</span> <span class="kw">DATE</span>)
+<span class="kw">RETURNS</span> <span class="kw">TABLE</span>
+<span class="kw">AS</span>
+<span class="kw">RETURN</span> (<span class="kw">SELECT</span> id, opened <span class="kw">FROM</span> tickets <span class="kw">WHERE</span> opened <span class="kw">BETWEEN</span> <span class="va">@from</span> <span class="kw">AND</span> <span class="va">@to</span>);</code></pre></details><a href="/#practice/func-2">Solve it in the editor</a></div><div class="q1"><p><span class="lvb h">Hard</span> Create a function <code>dbo.fn_sla</code> with <code>@opened DATE</code> and <code>@replied DATE</code>, returning <code>VARCHAR(10)</code>: <code>waiting</code> if there is no reply, <code>met</code> if it came within 2 days, else <code>missed</code>.</p><details class="rv"><summary>Hint</summary><p>Three RETURNs: IF @replied IS NULL RETURN &#39;waiting&#39;; IF DATEDIFF(…) &lt;= 2 RETURN &#39;met&#39;; RETURN &#39;missed&#39;;</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">FUNCTION</span> dbo.<span class="fn">fn_sla</span> (<span class="va">@opened</span> <span class="kw">DATE</span>, <span class="va">@replied</span> <span class="kw">DATE</span>)
+<span class="kw">RETURNS</span> <span class="kw">VARCHAR</span>(<span class="nu">10</span>)
+<span class="kw">AS</span>
+<span class="kw">BEGIN</span>
+  <span class="kw">IF</span> <span class="va">@replied</span> <span class="kw">IS</span> <span class="kw">NULL</span> <span class="kw">RETURN</span> <span class="st2">&#39;waiting&#39;</span>;
+  <span class="kw">IF</span> <span class="fn">DATEDIFF</span>(day, <span class="va">@opened</span>, <span class="va">@replied</span>) &lt;= <span class="nu">2</span> <span class="kw">RETURN</span> <span class="st2">&#39;met&#39;</span>;
+  <span class="kw">RETURN</span> <span class="st2">&#39;missed&#39;</span>;
+<span class="kw">END</span>;</code></pre></details><a href="/#practice/func-3">Solve it in the editor</a></div></section>
+<p class="rel">Step by step: <a href="/learn/scalar-functions/">the lesson “Scalar functions”</a></p>
+<nav class="pn" aria-label="Topics"><a href="/cheatsheet/proc/"><small>Previous topic</small>Stored procedures</a><a class="nx" href="/cheatsheet/trig/"><small>Next topic</small>Triggers</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

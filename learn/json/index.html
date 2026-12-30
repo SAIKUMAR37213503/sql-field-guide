@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON in SQL Server: SQL Server lesson with examples | SQL Field Guide</title>
+<meta name="description" content="Web apps speak JSON. FOR JSON PATH turns the result into one JSON text: an array with an object per row. Column names become the keys.">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/learn/json/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="JSON in SQL Server: SQL Server lesson with examples">
+<meta property="og:description" content="Web apps speak JSON. FOR JSON PATH turns the result into one JSON text: an array with an object per row. Column names become the keys.">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/learn/json/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Lessons","item":"https://sql-field-guide.vercel.app/learn/"},{"@type":"ListItem","position":3,"name":"JSON in SQL Server","item":"https://sql-field-guide.vercel.app/learn/json/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/" class="on">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/learn/">Lessons</a><span aria-hidden="true">›</span><span aria-current="page">JSON in SQL Server</span></nav>
+<article><p class="ey">Advanced · Lesson 56 of 90</p><h1>JSON in SQL Server</h1>
+<div class="cta"><a class="btn pri" href="/#json">Open the interactive lesson</a><span>Watch each query run, change it, and run it again. Free, no sign-up.</span></div>
+<section class="st1"><h2><span>1</span>Rows out as JSON</h2>
+<div class="txt"><p>Web apps speak JSON. <code>FOR JSON PATH</code> turns the result into one JSON text: an array with an object per row. Column names become the keys.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> id, name, city
+<span class="kw">FROM</span> customers
+<span class="kw">WHERE</span> city = <span class="st2">&#39;Austin&#39;</span>
+<span class="kw">FOR</span> <span class="kw">JSON</span> <span class="kw">PATH</span>;</code></pre><div class="out"><h3>Result</h3><p class="rn">1 row</p><div class="tw"><table><thead><tr><th>JSON_F52E2B61-18A1-11d1-B105-00805F49916B</th></tr></thead><tbody><tr><td class=" lng">[{&quot;id&quot;:1,&quot;name&quot;:&quot;Ava Patel&quot;,&quot;city&quot;:&quot;Austin&quot;},{&quot;id&quot;:3,&quot;name&quot;:&quot;Chloe Martin&quot;,&quot;city&quot;:&quot;Austin&quot;}]</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>2</span>Nested objects and lists</h2>
+<div class="txt"><p>A subquery with its own <code>FOR JSON PATH</code> becomes a nested array: each customer with their tickets, ready for the app, from a single query.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> c.id, c.name,
+  (<span class="kw">SELECT</span> t.id, t.status
+   <span class="kw">FROM</span> tickets t
+   <span class="kw">WHERE</span> t.customer_id = c.id
+   <span class="kw">FOR</span> <span class="kw">JSON</span> <span class="kw">PATH</span>) <span class="kw">AS</span> tickets
+<span class="kw">FROM</span> customers c
+<span class="kw">WHERE</span> c.id &lt;= <span class="nu">2</span>
+<span class="kw">FOR</span> <span class="kw">JSON</span> <span class="kw">PATH</span>;</code></pre><div class="out"><h3>Result</h3><p class="rn">1 row</p><div class="tw"><table><thead><tr><th>JSON_F52E2B61-18A1-11d1-B105-00805F49916B</th></tr></thead><tbody><tr><td class=" lng">[{&quot;id&quot;:1,&quot;name&quot;:&quot;Ava Patel&quot;,&quot;tickets&quot;:[{&quot;id&quot;:101,&quot;status&quot;:&quot;resolved&quot;},{&quot;id&quot;:103,&quot;status&quot;:&quot;resolved&quot;},{&quot;id&quot;:109,&quot;status&quot;:&quot;resolved&quot;}]},{&quot;id&quot;:2,&quot;name&quot;:&quot;Ben Okafor&quot;,&quot;tickets&quot;:[{&quot;id&quot;:102,&quot;status&quot;:&quot;resolved&quot;},{&quot;id&quot;:107,&quot;status&quot;:&quot;resolved&quot;},{&quot;id&quot;:113,&quot;status&quot;:&quot;open&quot;}]}]</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>3</span>JSON in as rows</h2>
+<div class="txt"><p><code>OPENJSON … WITH (…)</code> reads a JSON array as a table: name the keys and give them types. A missing key is NULL. Now you can join it or insert it.</p></div><pre class="sqlc"><code><span class="kw">DECLARE</span> <span class="va">@j</span> <span class="kw">NVARCHAR</span>(MAX) = N<span class="st2">&#39;[
+  {&quot;ticket&quot;: 112, &quot;tag&quot;: &quot;email&quot;, &quot;urgent&quot;: true},
+  {&quot;ticket&quot;: 113, &quot;tag&quot;: &quot;billing&quot;}
+]&#39;</span>;
+
+<span class="kw">SELECT</span> ticket, tag, urgent
+<span class="kw">FROM</span> <span class="kw">OPENJSON</span>(<span class="va">@j</span>) <span class="kw">WITH</span> (
+  ticket <span class="kw">INT</span>,
+  tag <span class="kw">VARCHAR</span>(<span class="nu">20</span>),
+  urgent <span class="kw">BIT</span>
+);</code></pre><div class="out"><h3>Result</h3><p class="rn">2 rows</p><div class="tw"><table><thead><tr><th>ticket</th><th>tag</th><th>urgent</th></tr></thead><tbody><tr><td class="n">112</td><td class="">email</td><td class="n">1</td></tr><tr><td class="n">113</td><td class="">billing</td><td class=""><span class="null">NULL</span></td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>4</span>Read one value</h2>
+<div class="txt"><p>A <b>path</b> starts at <code>$</code>, the whole document. <code>JSON_VALUE</code> returns one value, <code>JSON_QUERY</code> a whole object or array. List positions start at 0.</p></div><pre class="sqlc"><code><span class="kw">DECLARE</span> <span class="va">@j</span> <span class="kw">NVARCHAR</span>(MAX) =
+  N<span class="st2">&#39;{&quot;user&quot;: {&quot;name&quot;: &quot;Ava&quot;, &quot;langs&quot;: [&quot;en&quot;, &quot;hi&quot;]}}&#39;</span>;
+
+<span class="kw">SELECT</span> <span class="fn">JSON_VALUE</span>(<span class="va">@j</span>, <span class="st2">&#39;$.user.name&#39;</span>) <span class="kw">AS</span> name,
+  <span class="fn">JSON_VALUE</span>(<span class="va">@j</span>, <span class="st2">&#39;$.user.langs[1]&#39;</span>) <span class="kw">AS</span> second_lang,
+  <span class="fn">JSON_QUERY</span>(<span class="va">@j</span>, <span class="st2">&#39;$.user.langs&#39;</span>) <span class="kw">AS</span> all_langs,
+  <span class="fn">ISJSON</span>(<span class="va">@j</span>) <span class="kw">AS</span> is_valid;</code></pre><div class="out"><h3>Result</h3><p class="rn">1 row</p><div class="tw"><table><thead><tr><th>name</th><th>second_lang</th><th>all_langs</th><th>is_valid</th></tr></thead><tbody><tr><td class="">Ava</td><td class="">hi</td><td class="">[&quot;en&quot;,&quot;hi&quot;]</td><td class="n">1</td></tr></tbody></table></div></div></section>
+<section class="st1 yt"><h2><span>5</span>Your turn</h2><p class="task">Return the id and agent of every Technical agent as one JSON text.</p>
+<details class="rv"><summary>Hint</summary><p>Add <code>FOR JSON PATH</code> at the very end.</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">SELECT</span> id, agent
+<span class="kw">FROM</span> agents
+<span class="kw">WHERE</span> team = <span class="st2">&#39;Technical&#39;</span> <span class="kw">FOR</span> <span class="kw">JSON</span> <span class="kw">PATH</span>;</code></pre></details>
+<a class="btn pri" href="/#json-5">Write it and have it checked</a></section>
+<p class="rel">On one page: <a href="/cheatsheet/json/">JSON, the cheat sheet picture and syntax</a></p>
+<nav class="pn" aria-label="Lessons"><a href="/learn/rollup-cube/"><small>Previous lesson</small>ROLLUP, CUBE and GROUPING SETS</a><a class="nx" href="/learn/variables/"><small>Next lesson</small>Variables</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

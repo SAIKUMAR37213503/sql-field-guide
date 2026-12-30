@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CTEs: WITH: SQL Server lesson with examples | SQL Field Guide</title>
+<meta name="description" content="WITH name AS (…) defines a common table expression: a named, temporary result that lasts for one query.">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/learn/ctes/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="CTEs: WITH: SQL Server lesson with examples">
+<meta property="og:description" content="WITH name AS (…) defines a common table expression: a named, temporary result that lasts for one query.">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/learn/ctes/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Lessons","item":"https://sql-field-guide.vercel.app/learn/"},{"@type":"ListItem","position":3,"name":"CTEs: WITH","item":"https://sql-field-guide.vercel.app/learn/ctes/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/" class="on">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/learn/">Lessons</a><span aria-hidden="true">›</span><span aria-current="page">CTEs: WITH</span></nav>
+<article><p class="ey">Intermediate · Lesson 40 of 90</p><h1>CTEs: WITH</h1>
+<div class="cta"><a class="btn pri" href="/#ctes">Open the interactive lesson</a><span>Watch each query run, change it, and run it again. Free, no sign-up.</span></div>
+<section class="st1"><h2><span>1</span>Give the first step a name</h2>
+<div class="txt"><p><code>WITH name AS (…)</code> defines a <b>common table expression</b>: a named, temporary result that lasts for one query. Here it's the cost of every work entry: hours × the agent's hourly rate.</p></div><pre class="sqlc"><code><span class="kw">WITH</span> work_cost <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> t.customer_id, w.hours * a.hourly_rate <span class="kw">AS</span> amount
+  <span class="kw">FROM</span> ticket_work w
+  <span class="kw">JOIN</span> agents a <span class="kw">ON</span> a.id = w.agent_id
+  <span class="kw">JOIN</span> tickets t <span class="kw">ON</span> t.id = w.ticket_id
+)
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> work_cost;</code></pre><div class="out"><h3>Result</h3><p class="rn">20 rows, the first 12 shown</p><div class="tw"><table><thead><tr><th>customer_id</th><th>amount</th></tr></thead><tbody><tr><td class="n">1</td><td class="n">14.99</td></tr><tr><td class="n">1</td><td class="n">17.90</td></tr><tr><td class="n">2</td><td class="n">24.00</td></tr><tr><td class="n">1</td><td class="n">16.75</td></tr><tr><td class="n">1</td><td class="n">18.50</td></tr><tr><td class="n">3</td><td class="n">9.99</td></tr><tr><td class="n">4</td><td class="n">21.00</td></tr><tr><td class="n">4</td><td class="n">14.99</td></tr><tr><td class="n">5</td><td class="n">29.90</td></tr><tr><td class="n">2</td><td class="n">26.80</td></tr><tr><td class="n">6</td><td class="n">11.25</td></tr><tr><td class="n">6</td><td class="n">12.60</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>2</span>Build on it</h2>
+<div class="txt"><p>The main query uses <code>work_cost</code> like a table. Each step can be run and checked on its own while you build.</p></div><pre class="sqlc"><code><span class="kw">WITH</span> work_cost <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> t.customer_id, w.hours * a.hourly_rate <span class="kw">AS</span> amount
+  <span class="kw">FROM</span> ticket_work w
+  <span class="kw">JOIN</span> agents a <span class="kw">ON</span> a.id = w.agent_id
+  <span class="kw">JOIN</span> tickets t <span class="kw">ON</span> t.id = w.ticket_id
+)
+<span class="kw">SELECT</span> customer_id, <span class="fn">ROUND</span>(<span class="fn">SUM</span>(amount), <span class="nu">2</span>) <span class="kw">AS</span> total
+<span class="kw">FROM</span> work_cost
+<span class="kw">GROUP</span> <span class="kw">BY</span> customer_id;</code></pre><div class="out"><h3>Result</h3><p class="rn">9 rows</p><div class="tw"><table><thead><tr><th>customer_id</th><th>total</th></tr></thead><tbody><tr><td class=""><span class="null">NULL</span></td><td class="n">12.60</td></tr><tr><td class="n">1</td><td class="n">122.04</td></tr><tr><td class="n">2</td><td class="n">92.80</td></tr><tr><td class="n">3</td><td class="n">36.84</td></tr><tr><td class="n">4</td><td class="n">35.99</td></tr><tr><td class="n">5</td><td class="n">43.30</td></tr><tr><td class="n">6</td><td class="n">23.85</td></tr><tr><td class="n">7</td><td class="n">18.50</td></tr><tr><td class="n">8</td><td class="n">16.75</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>3</span>Chain several steps</h2>
+<div class="txt"><p>Separate CTEs with commas; each can use the ones before it. Long queries become a readable top-to-bottom recipe.</p><p>If another statement comes before <code>WITH</code>, end it with a semicolon: SQL Server insists on it.</p></div><pre class="sqlc"><code><span class="kw">WITH</span> work_cost <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> t.customer_id, w.hours * a.hourly_rate <span class="kw">AS</span> amount
+  <span class="kw">FROM</span> ticket_work w
+  <span class="kw">JOIN</span> agents a <span class="kw">ON</span> a.id = w.agent_id
+  <span class="kw">JOIN</span> tickets t <span class="kw">ON</span> t.id = w.ticket_id
+),
+per_customer <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> customer_id, <span class="fn">SUM</span>(amount) <span class="kw">AS</span> total
+  <span class="kw">FROM</span> work_cost <span class="kw">GROUP</span> <span class="kw">BY</span> customer_id
+)
+<span class="kw">SELECT</span> c.name, <span class="fn">ROUND</span>(p.total, <span class="nu">2</span>) <span class="kw">AS</span> total
+<span class="kw">FROM</span> per_customer p
+<span class="kw">JOIN</span> customers c <span class="kw">ON</span> c.id = p.customer_id
+<span class="kw">ORDER</span> <span class="kw">BY</span> total <span class="kw">DESC</span>;</code></pre><div class="out"><h3>Result</h3><p class="rn">8 rows</p><div class="tw"><table><thead><tr><th>name</th><th>total</th></tr></thead><tbody><tr><td class="">Ava Patel</td><td class="n">122.04</td></tr><tr><td class="">Ben Okafor</td><td class="n">92.80</td></tr><tr><td class="">Emma Chen</td><td class="n">43.30</td></tr><tr><td class="">Chloe Martin</td><td class="n">36.84</td></tr><tr><td class="">Diego Ruiz</td><td class="n">35.99</td></tr><tr><td class="">Farah Khan</td><td class="n">23.85</td></tr><tr><td class="">Gabe Silva</td><td class="n">18.50</td></tr><tr><td class="">Hana Sato</td><td class="n">16.75</td></tr></tbody></table></div></div></section>
+<section class="st1 yt"><h2><span>4</span>Your turn</h2><p class="task">Using WITH, work out the total support cost of each customer (hours × hourly rate over all work on their tickets) and list the customers who cost more than 40. Show name and total.</p>
+<details class="rv"><summary>Hint</summary><p>In the CTE, join <code>tickets</code>, <code>ticket_work</code> and <code>agents</code>, <code>GROUP BY t.customer_id</code>. Then join to <code>customers</code> and filter <code>total &gt; 40</code>.</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">WITH</span> cost <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> t.customer_id, <span class="fn">SUM</span>(w.hours * a.hourly_rate) <span class="kw">AS</span> total
+  <span class="kw">FROM</span> tickets t
+  <span class="kw">JOIN</span> ticket_work w <span class="kw">ON</span> w.ticket_id = t.id
+  <span class="kw">JOIN</span> agents a <span class="kw">ON</span> a.id = w.agent_id
+  <span class="kw">GROUP</span> <span class="kw">BY</span> t.customer_id
+)
+<span class="kw">SELECT</span> c.name, s.total
+<span class="kw">FROM</span> cost s
+<span class="kw">JOIN</span> customers c <span class="kw">ON</span> c.id = s.customer_id
+<span class="kw">WHERE</span> s.total &gt; <span class="nu">40</span>;</code></pre></details>
+<a class="btn pri" href="/#ctes-4">Write it and have it checked</a></section>
+
+<nav class="pn" aria-label="Lessons"><a href="/learn/subqueries/"><small>Previous lesson</small>Subqueries</a><a class="nx" href="/learn/recursive-ctes/"><small>Next lesson</small>Recursive CTEs</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

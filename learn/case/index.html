@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CASE: SQL Server lesson with examples | SQL Field Guide</title>
+<meta name="description" content="CASE is SQL&#39;s if-then-else. It checks each WHEN in order and returns the value of the first one that&#39;s true. ELSE covers everything else.">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/learn/case/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="CASE: SQL Server lesson with examples">
+<meta property="og:description" content="CASE is SQL&#39;s if-then-else. It checks each WHEN in order and returns the value of the first one that&#39;s true. ELSE covers everything else.">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/learn/case/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Lessons","item":"https://sql-field-guide.vercel.app/learn/"},{"@type":"ListItem","position":3,"name":"CASE","item":"https://sql-field-guide.vercel.app/learn/case/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/" class="on">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/learn/">Lessons</a><span aria-hidden="true">›</span><span aria-current="page">CASE</span></nav>
+<article><p class="ey">Beginner · Lesson 9 of 90</p><h1>CASE</h1>
+<div class="cta"><a class="btn pri" href="/#case">Open the interactive lesson</a><span>Watch each query run, change it, and run it again. Free, no sign-up.</span></div>
+<section class="st1"><h2><span>1</span>A label the table doesn&#39;t have</h2>
+<div class="txt"><p><code>CASE</code> is SQL's if-then-else. It checks each <code>WHEN</code> in order and returns the value of the first one that's true. <code>ELSE</code> covers everything else.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> agent, hourly_rate,
+  <span class="kw">CASE</span>
+    <span class="kw">WHEN</span> hourly_rate &lt; <span class="nu">12</span> <span class="kw">THEN</span> <span class="st2">&#39;junior&#39;</span>
+    <span class="kw">WHEN</span> hourly_rate &lt; <span class="nu">20</span> <span class="kw">THEN</span> <span class="st2">&#39;mid&#39;</span>
+    <span class="kw">ELSE</span> <span class="st2">&#39;senior&#39;</span>
+  <span class="kw">END</span> <span class="kw">AS</span> band
+<span class="kw">FROM</span> agents;</code></pre><div class="out"><h3>Result</h3><p class="rn">12 rows</p><div class="tw"><table><thead><tr><th>agent</th><th>hourly_rate</th><th>band</th></tr></thead><tbody><tr><td class="">Aisha Rahman</td><td class="n">14.99</td><td class="">mid</td></tr><tr><td class="">Bruno Costa</td><td class="n">18.50</td><td class="">mid</td></tr><tr><td class="">Carmen Diaz</td><td class="n">24.00</td><td class="">senior</td></tr><tr><td class="">Dev Malhotra</td><td class="n">11.25</td><td class="">junior</td></tr><tr><td class="">Elena Novak</td><td class="n">16.75</td><td class="">mid</td></tr><tr><td class="">Felix Wong</td><td class="n">13.40</td><td class="">mid</td></tr><tr><td class="">Grace Kim</td><td class="n">9.99</td><td class="">junior</td></tr><tr><td class="">Hugo Laurent</td><td class="n">21.00</td><td class="">senior</td></tr><tr><td class="">Isha Verma</td><td class="n">8.95</td><td class="">junior</td></tr><tr><td class="">Jonas Berg</td><td class="n">29.90</td><td class="">senior</td></tr><tr><td class="">Kofi Mensah</td><td class="n">12.60</td><td class="">mid</td></tr><tr><td class="">Lina Haddad</td><td class="n">17.30</td><td class="">mid</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>2</span>The first match wins</h2>
+<div class="txt"><p>With the conditions swapped, “junior” never appears: a rate under 12 is also under 20, so the first <code>WHEN</code> catches it. Put the narrowest test first.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> agent, hourly_rate,
+  <span class="kw">CASE</span>
+    <span class="kw">WHEN</span> hourly_rate &lt; <span class="nu">20</span> <span class="kw">THEN</span> <span class="st2">&#39;mid&#39;</span>
+    <span class="kw">WHEN</span> hourly_rate &lt; <span class="nu">12</span> <span class="kw">THEN</span> <span class="st2">&#39;junior&#39;</span>
+    <span class="kw">ELSE</span> <span class="st2">&#39;senior&#39;</span>
+  <span class="kw">END</span> <span class="kw">AS</span> band
+<span class="kw">FROM</span> agents;</code></pre><div class="out"><h3>Result</h3><p class="rn">12 rows</p><div class="tw"><table><thead><tr><th>agent</th><th>hourly_rate</th><th>band</th></tr></thead><tbody><tr><td class="">Aisha Rahman</td><td class="n">14.99</td><td class="">mid</td></tr><tr><td class="">Bruno Costa</td><td class="n">18.50</td><td class="">mid</td></tr><tr><td class="">Carmen Diaz</td><td class="n">24.00</td><td class="">senior</td></tr><tr><td class="">Dev Malhotra</td><td class="n">11.25</td><td class="">mid</td></tr><tr><td class="">Elena Novak</td><td class="n">16.75</td><td class="">mid</td></tr><tr><td class="">Felix Wong</td><td class="n">13.40</td><td class="">mid</td></tr><tr><td class="">Grace Kim</td><td class="n">9.99</td><td class="">mid</td></tr><tr><td class="">Hugo Laurent</td><td class="n">21.00</td><td class="">senior</td></tr><tr><td class="">Isha Verma</td><td class="n">8.95</td><td class="">mid</td></tr><tr><td class="">Jonas Berg</td><td class="n">29.90</td><td class="">senior</td></tr><tr><td class="">Kofi Mensah</td><td class="n">12.60</td><td class="">mid</td></tr><tr><td class="">Lina Haddad</td><td class="n">17.30</td><td class="">mid</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>3</span>Workload badges</h2>
+<div class="txt"><p>The page can show the label directly. Without <code>ELSE</code>, rows that match no <code>WHEN</code> get NULL.</p></div><pre class="sqlc"><code><span class="kw">SELECT</span> agent, open_tickets,
+  <span class="kw">CASE</span>
+    <span class="kw">WHEN</span> open_tickets = <span class="nu">0</span> <span class="kw">THEN</span> <span class="st2">&#39;Free&#39;</span>
+    <span class="kw">WHEN</span> open_tickets &lt; <span class="nu">5</span> <span class="kw">THEN</span> <span class="st2">&#39;Light load&#39;</span>
+    <span class="kw">ELSE</span> <span class="st2">&#39;Busy&#39;</span>
+  <span class="kw">END</span> <span class="kw">AS</span> workload
+<span class="kw">FROM</span> agents;</code></pre><div class="out"><h3>Result</h3><p class="rn">12 rows</p><div class="tw"><table><thead><tr><th>agent</th><th>open_tickets</th><th>workload</th></tr></thead><tbody><tr><td class="">Aisha Rahman</td><td class="n">12</td><td class="">Busy</td></tr><tr><td class="">Bruno Costa</td><td class="n">4</td><td class="">Light load</td></tr><tr><td class="">Carmen Diaz</td><td class="n">7</td><td class="">Busy</td></tr><tr><td class="">Dev Malhotra</td><td class="n">0</td><td class="">Free</td></tr><tr><td class="">Elena Novak</td><td class="n">9</td><td class="">Busy</td></tr><tr><td class="">Felix Wong</td><td class="n">15</td><td class="">Busy</td></tr><tr><td class="">Grace Kim</td><td class="n">3</td><td class="">Light load</td></tr><tr><td class="">Hugo Laurent</td><td class="n">6</td><td class="">Busy</td></tr><tr><td class="">Isha Verma</td><td class="n">20</td><td class="">Busy</td></tr><tr><td class="">Jonas Berg</td><td class="n">5</td><td class="">Busy</td></tr><tr><td class="">Kofi Mensah</td><td class="n">8</td><td class="">Busy</td></tr><tr><td class="">Lina Haddad</td><td class="n">2</td><td class="">Light load</td></tr></tbody></table></div></div></section>
+<section class="st1 yt"><h2><span>4</span>Your turn</h2><p class="task">Show each agent&#39;s name and a pay band: &#39;junior&#39; if the hourly rate is under 12, &#39;mid&#39; if under 20, otherwise &#39;senior&#39;.</p>
+<details class="rv"><summary>Hint</summary><p>Two <code>WHEN … THEN …</code> lines, smallest limit first, then <code>ELSE</code>.</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">SELECT</span> agent,
+  <span class="kw">CASE</span> <span class="kw">WHEN</span> hourly_rate &lt; <span class="nu">12</span> <span class="kw">THEN</span> <span class="st2">&#39;junior&#39;</span> <span class="kw">WHEN</span> hourly_rate &lt; <span class="nu">20</span> <span class="kw">THEN</span> <span class="st2">&#39;mid&#39;</span> <span class="kw">ELSE</span> <span class="st2">&#39;senior&#39;</span> <span class="kw">END</span> <span class="kw">AS</span> band
+<span class="kw">FROM</span> agents;</code></pre></details>
+<a class="btn pri" href="/#case-4">Write it and have it checked</a></section>
+<p class="rel">On one page: <a href="/cheatsheet/expr/">CASE, COALESCE and expressions, the cheat sheet picture and syntax</a></p>
+<nav class="pn" aria-label="Lessons"><a href="/learn/null/"><small>Previous lesson</small>NULL</a><a class="nx" href="/learn/data-types/"><small>Next lesson</small>Data types and CAST</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

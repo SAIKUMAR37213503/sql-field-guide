@@ -83,9 +83,10 @@ const ALLL=[...LS,...LS2,...IVL],L=[];PATH.forEach((p,i)=>(p.l==='*'?IVL.filter(
 L.forEach(l=>l.steps.push({t:'Your turn',k:'practice',ph:'idle',p:''}));
 
 /* ---------- state ---------- */
+const SITE='/*SITE*/';
 let les=null,si=0,custom=null,anim=true,timer=null,view='learn';
 const Z={s:1,x:0,y:0};
-function locate(){const h=decodeURIComponent(location.hash.slice(1));if(!h||h==='home')return{view:'home'};if(/^playground(\/|$)/.test(h))return{view:'playground',a:h.split('/')[1]||''};
+function locate(){const h=decodeURIComponent(location.hash.slice(1));if(!h||h==='home')return{view:'home'};if(h==='today'){const d=dkey();return{view:'practice',q:dailyQ(d),day:d}}if(/^playground(\/|$)/.test(h))return{view:'playground',a:h.split('/')[1]||''};
  if(/^cheatsheet(\/|$)/.test(h))return{view:'cheatsheet',a:h.split('/')[1]||''};
  if(/^practice(\/|$)/.test(h)){const id=h.split('/')[1]||'';const set=id==='top'||/^top-/.test(id)?TOPQ:PALL;return{view:'practice',q:[...PALL,...TOPQ].find(x=>x.id===id)||set.find(x=>!pdone[x.id])||set[0]}}
  const h1=h.replace(/^order-by-limit/,'order-by-top'),m=h1.match(/^(.*?)(?:-(\d+))?$/);let l=L.find(x=>x.id===h1)||L.find(x=>x.id===m[1]);
@@ -336,8 +337,42 @@ function home(){const nx=L.find(l=>l.id===store.get('at',''))||null,todo=L.find(
  <div class="hb"><a class="btn navy" href="${hashFor(go1,0)}">${n||nx?`Continue: ${esc(go1.t)}`:'Start with lesson 1'} <span aria-hidden="true">→</span></a><a class="btn" href="#playground">Open the playground</a></div>
  ${n||pn?`<div class="hp"><span>${n} of ${L.length} lessons</span><div class="bar"><i style="width:${100*n/L.length}%"></i></div><span>${pn} of ${all.length} questions</span><div class="bar"><i style="width:${100*pn/all.length}%"></i></div></div>`:''}</div>
  <div class="pic" aria-hidden="true">${fig(mt('tickets',['id','status'],[[111,'escalated'],[112,'open'],[113,'open'],[114,'duplicate']],{r:{0:'dim',1:'hit',2:'hit',3:'dim'}}),ar('EXEC usp_open_tickets'),mt('result',['id','name'],[[112,'Hana Sato'],[113,'Ben Okafor']],{r:{0:'add',1:'add'}}))}</div></section>
+ ${dayCard()}<div id="inst">${instHTML()}</div>
  <h2 class="hh">The path</h2>${LEVELS.map((lv,k)=>`<section class="lvl l${k}"><header><b>${lv}</b><span>${lw[k]}</span></header><div class="cgr">${PATH.map((p,i)=>({p,i})).filter(x=>x.p.lv===k).map(({p,i})=>{const ls=L.filter(l=>l.c===i),d=pctOf(ls),f=ls.find(l=>!done[l.id])||ls[0];return`<a class="chc${d===ls.length?' all':''}" href="${hashFor(f,0)}"><span class="num">${String(i+1).padStart(2,'0')}</span><b>${esc(p.t)}</b><small>${esc(p.w)}</small><span class="cf"><span class="bar"><i style="width:${100*d/ls.length}%"></i></span>${d}/${ls.length}</span></a>`}).join('')}</div></section>`).join('')}
- <h2 class="hh">Use what you learn</h2><div class="cgr three"><a class="chc" href="#playground"><b>Playground</b><small>A SQL Server style console with an object explorer, messages, a run log and query plans. ${EX.flatMap(e=>e[1]).length} ready-made examples.</small></a><a class="chc" href="#cheatsheet"><b>Visual cheat sheet</b><small>${TOPICS.length} topics, each as a picture with the syntax and one thing to remember.</small></a><a class="chc" href="#practice"><b>Practice</b><small>${PALL.length} questions by topic, plus the top 50 interview questions. Checked on the database.</small></a></div></div>`}
+ <h2 class="hh">Use what you learn</h2><div class="cgr three"><a class="chc" href="#playground"><b>Playground</b><small>A SQL Server style console with an object explorer, messages, a run log and query plans. ${EX.flatMap(e=>e[1]).length} ready-made examples.</small></a><a class="chc" href="#cheatsheet"><b>Visual cheat sheet</b><small>${TOPICS.length} topics, each as a picture with the syntax and one thing to remember.</small></a><a class="chc" href="#practice"><b>Practice</b><small>${PALL.length} questions by topic, plus the top 50 interview questions. Checked on the database.</small></a></div>
+ <footer class="hf"><p>Prefer reading? <a href="${SITE}/learn/">All ${L.length} lessons</a> and <a href="${SITE}/cheatsheet/">${TOPICS.length} cheat sheet topics</a> are also plain pages you can share. SQL Field Guide is free and independent, and not affiliated with Microsoft. Your progress is saved only in this browser.</p></footer></div>`}
+/* ---------- question of the day: the same one for everybody on a given date, easy or medium,
+   from beginner and intermediate topics and the interview set ---------- */
+const dkey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const dnum=k=>Math.round(Date.UTC(+k.slice(0,4),k.slice(5,7)-1,+k.slice(8))/864e5),dofn=n=>new Date(n*864e5).toISOString().slice(0,10);
+const DPOOL=(()=>{const h=s=>{let x=2166136261;for(const c of s)x=Math.imul(x^c.charCodeAt(0),16777619);return x>>>0};
+ const lv=t=>PATH[L.find(l=>l.id===t.les).c].lv;
+ const all=[...TOPICS.filter(t=>lv(t)<2).flatMap(t=>t.qs),...TOPQ];return Object.fromEntries(['e','m'].map(l=>[l,all.filter(q=>q.lv===l).sort((a,b)=>h(a.id)-h(b.id))]))})();
+const DWK=[['m',0],['e',0],['e',1],['m',1],['e',2],['m',2],['e',3]];/* Sunday to Saturday */
+function dailyQ(k){const n=dnum(k)+4,w=Math.floor(n/7),[l,i]=DWK[n%7],p=DPOOL[l],per=DWK.filter(x=>x[0]===l).length;return p[(w*per+i)%p.length]}
+let days=store.get('days',{}),pday=null;
+/* days in a row up to today; a streak is still alive until today ends */
+function streak(k=dkey()){let n=dnum(k),c=0;if(!days[k])n--;while(days[dofn(n)]){c++;n--}return c}
+function strkHTML(k){const n=dnum(k),s=streak(k),mon=n-(n+3)%7;return`<div class="strk"><p>${s?`<b>${s}</b> day${s===1?'':'s'} in a row`:'No streak yet'}</p><div class="wk">${['M','T','W','T','F','S','S'].map((d,i)=>{const x=dofn(mon+i),ok=days[x];return`<span class="${ok?'ok':''}${mon+i===n?' now':''}"><i>${ok?'✓':''}</i>${d}</span>`}).join('')}</div><small>${days[k]?'Done for today. A new question appears tomorrow.':s?'Answer today’s question to keep it going.':'Answer today’s question to start one.'}</small></div>`}
+const dTopic=q=>q.top?'Interview style':esc(TOPICS.find(t=>t.qs.includes(q)).t);
+function dayCard(){const k=dkey(),q=dailyQ(k),ok=days[k];return`<section class="day" data-k="${k}" aria-label="Question of the day"><div><p class="dh"><b>Question of the day</b>${lvb(q.lv)}<span>${dTopic(q)}</span></p><p class="pq">${q.q}</p><a class="btn ${ok?'':'pri'}" href="#today">${ok?'See it again':'Answer today’s question'}</a></div>${strkHTML(k)}</section>`}
+function today(q,k){const t=q.top?null:TOPICS.find(x=>x.qs.includes(q)),ls=t&&L.find(l=>l.id===t.les);
+ return`<div class="wrap pw tdw"><h1>Question of the day</h1><p class="lede">One short question a day, about five minutes. Your code really runs, and the result is checked.</p>
+ <div id="strk">${strkHTML(k)}</div>${qcard(q,`<span class="tg">${dTopic(q)}</span>`,`${ls?`<p class="dl">New to this? <a href="${hashFor(ls,0)}">Take the lesson “${esc(ls.t)}” first</a>.</p>`:''}`)}</div>`}
+/* ---------- add to the home screen ---------- */
+const LIVE=(location.protocol==='https:'&&!/(^|\.)(claude\.(ai|com|site)|claudeusercontent\.com)$/.test(location.hostname))||location.hostname==='localhost';
+let INST=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const iOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
+function instHTML(){if(!LIVE||standalone())return'';
+ if(INST)return`<div class="inst"><span><b>Keep it one tap away.</b> Add the course to your home screen. It also works offline.</span><button class="btn" data-act="inst">Add to home screen</button></div>`;
+ return iOS()?`<div class="inst"><span><b>Keep it one tap away.</b> Tap the Share button, then <b>Add to Home Screen</b>. It also works offline.</span></div>`:''}
+const paintInst=()=>{const e=$('#inst');if(e)e.innerHTML=instHTML()};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();INST=e;paintInst()});
+addEventListener('appinstalled',()=>{INST=null;paintInst();toast('Added to your home screen')});
+if(LIVE&&'serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+/* a page left open overnight shows the new day's question when the learner comes back */
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;const k=dkey();if(view==='home'&&$('.day')&&$('.day').dataset.k!==k||pday&&pday!==k&&(days[pday]||!$('#ta')?.value.trim()))go()});
+
 /* ---------- playground: explorer, examples, results ---------- */
 let PR=null,PTAB='res',PRN=0;
 /* show clearly that something ran: flash the output, and bring it into view when it is off the screen */
@@ -374,7 +409,6 @@ function cheat(){let k=0;return`<div class="wrap vw"><h1>Visual cheat sheet</h1>
  <div class="vcf">${t.qs.length?`<span class="pd">${t.qs.map(q=>`<i class="${q.lv}${pdone[q.id]?' on':''}" title="${LVN[q.lv]}"></i>`).join('')} ${d}/${t.qs.length} solved</span>`:'<span class="pd"></span>'}${ls?`<a class="btn" href="${hashFor(ls,0)}">Lesson</a>`:''}${t.qs.length?`<a class="btn navy" href="#practice/${(t.qs.find(q=>!pdone[q.id])||t.qs[0]).id}">Practice <span aria-hidden="true">→</span></a>`:''}</div></section>`}).join('')}</div></section>`).join('')}<p class="empty" id="vnone" hidden>No topic matches.</p></div>`}
 const lvb=l=>`<span class="lvb ${l}">${LVN[l]}</span>`;
 function practice(q){const top=!!q.top,set=top?TOPQ:PALL,t=top?null:TOPICS.find(x=>x.qs.includes(q)),n=set.filter(x=>pdone[x.id]).length,gi=set.indexOf(q),pv=set[gi-1],nx=set[gi+1];
- const tabs=tablesIn(q.sol).filter(x=>x!=='feedback');
  const rail=top?`<nav class="ptl tg50" aria-label="Top 50 questions">${['e','m','h'].map(l=>{const g=TOPQ.filter(x=>x.lv===l);return`<div class="pt"><b>${LVN[l]} <small>${g.filter(x=>pdone[x.id]).length}/${g.length}</small></b><span>${g.map(y=>`<a href="#practice/${y.id}" class="qd ${l}${pdone[y.id]?' ok':''}${y===q?' cur':''}" aria-label="Question ${y.n}${pdone[y.id]?', solved':''}">${y.n}</a>`).join('')}</span></div>`}).join('')}</nav>`
   :`<nav class="ptl grp" aria-label="Practice topics">${VG.map(([g,ids])=>{const ts=ids.map(id=>TOPICS.find(x=>x.id===id)).filter(x=>x.qs.length),qa=ts.flatMap(x=>x.qs);return`<details${ts.includes(t)?' open':''}><summary>${esc(g)}<small>${qa.filter(y=>pdone[y.id]).length}/${qa.length}</small></summary>${ts.map(x=>`<div class="pt${x===t?' on':''}"><a href="#practice/${(x.qs.find(y=>!pdone[y.id])||x.qs[0]).id}">${esc(x.t)}<small>${x.qs.filter(y=>pdone[y.id]).length}/${x.qs.length}</small></a>${x===t?`<span>${x.qs.map((y,j)=>`<a href="#practice/${y.id}" class="qd ${y.lv}${pdone[y.id]?' ok':''}${y===q?' cur':''}" title="${LVN[y.lv]}" aria-label="${esc(x.t)} question ${j+1}, ${LVN[y.lv]}${pdone[y.id]?', solved':''}">${j+1}</a>`).join('')}</span>`:''}</div>`).join('')}</details>`}).join('')}</nav>`;
  return`<div class="wrap pw"><h1>Practice</h1>
@@ -383,13 +417,16 @@ function practice(q){const top=!!q.top,set=top?TOPQ:PALL,t=top?null:TOPICS.find(
  <div class="ptop"><b>${n} / ${set.length} solved</b><div class="bar"><i style="width:${100*n/set.length}%"></i></div><button class="btn" data-act="prnext">Next unsolved <span aria-hidden="true">→</span></button>
  <span class="lgd">${lvb('e')}${lvb('m')}${lvb('h')}</span></div>
  <div class="pp">${rail}
- <section class="pcard"><div class="pch">${top?`<span class="tg">Interview question ${q.n} of 50</span>`:`<span class="tg">${esc(t.t)}</span><span>Question ${t.qs.indexOf(q)+1} of ${t.qs.length}</span>`}${lvb(q.lv)}${pdone[q.id]?'<span class="okb">Solved</span>':''}</div>
+ ${qcard(q,top?`<span class="tg">Interview question ${q.n} of 50</span>`:`<span class="tg">${esc(t.t)}</span><span>Question ${t.qs.indexOf(q)+1} of ${t.qs.length}</span>`,`<div class="nv">${pv?`<a class="btn" href="#practice/${pv.id}"><span aria-hidden="true">←</span> Previous</a>`:'<span></span>'}${nx?`<a class="btn navy" href="#practice/${nx.id}">Next question <span aria-hidden="true">→</span></a>`:'<span></span>'}</div>`)}</div></div>`}
+const pkey=q=>pday?'day-'+pday:q.id;/* the daily question starts with an empty editor, even if it was solved before */
+function qcard(q,head,foot){const t=q.top?null:TOPICS.find(x=>x.qs.includes(q)),tabs=tablesIn(q.sol).filter(x=>x!=='feedback');
+ return`<section class="pcard"><div class="pch">${head}${lvb(q.lv)}${(pday?days[pday]:pdone[q.id])?'<span class="okb">Solved</span>':''}</div>
  <p class="pq">${q.q}</p><div class="ptabs">Tables: ${tabs.map(x=>`<code>${x}</code>`).join(' ')}${q.verify||q.vt?' · <i>checked by using what you made, on a fresh copy</i>':''}${q.ord?' · <i>row order matters</i>':''}</div>
- ${top?'':`<details class="ppic"><summary>Show the picture for “${esc(t.t)}”</summary><div class="pic">${t.pic()}</div><pre class="snip"><code>${hl(t.c)}</code></pre></details>`}
- <div class="sqlp"><div class="shd">SQL Server <small>T-SQL · Ctrl+Enter runs</small></div><div class="edbox"><pre aria-hidden="true"><code></code></pre><textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your SQL for this question">${esc(pdraft[q.id]||'')}</textarea></div>
+ ${!t?'':`<details class="ppic"><summary>Show the picture for “${esc(t.t)}”</summary><div class="pic">${t.pic()}</div><pre class="snip"><code>${hl(t.c)}</code></pre></details>`}
+ <div class="sqlp"><div class="shd">SQL Server <small>T-SQL · Ctrl+Enter runs</small></div><div class="edbox"><pre aria-hidden="true"><code></code></pre><textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your SQL for this question">${esc(pdraft[pkey(q)]||'')}</textarea></div>
  <div class="edbar"><button class="btn pri" data-act="prrun">Run</button><button class="btn blue" data-act="prcheck">Check</button><span class="sp"></span><button class="btn" data-act="prhint">Hint</button><button class="btn" data-act="prexp">Expected</button><button class="btn" data-act="prsol">Solution</button></div></div>
  <div id="pfb" aria-live="polite"></div><div class="res2" id="pout"></div>
- <div class="nv">${pv?`<a class="btn" href="#practice/${pv.id}"><span aria-hidden="true">←</span> Previous</a>`:'<span></span>'}${nx?`<a class="btn navy" href="#practice/${nx.id}">Next question <span aria-hidden="true">→</span></a>`:'<span></span>'}</div></section></div></div>`}
+ ${foot}</section>`}
 function prRun(quiet){if(!SQL||!pq)return;const v=$('#ta').value;if(!v.trim())return;const o=$('#pout');const db=fresh();let r;try{r=exec(v,db);let chk='';
   if(!r.err&&(pq.verify||pq.vt))try{const x=pq.verify?TSQL.raw(db,pq.verify)[0]:last(TSQL.run(pq.vt,db));if(x)chk=`<p class="meta">What the checker looks at</p>`+setHTML(x)}catch(e){chk=`<div class="rerr"><b>The test that uses your code failed.</b><br>${errHTML(e.message,v)}</div>`}
   o.innerHTML=(r.err?`<div class="rerr">${errHTML(r.err,v)}</div>`:'')+r.sets.map((s,i)=>`<p class="meta">${r.sets.length>1?`Result ${i+1} · `:''}${s.values.length} rows</p>${setHTML(s)}`).join('')+(!r.sets.length&&!r.err?`<div class="rok">${r.changes?`OK · ${r.changes} row(s) affected`:'Commands completed successfully.'}</div>`:'')+(msgList(r).some(m=>m.t!=='i')?msgHTML(msgList(r)):'')+chk;if(quiet!==true)ranFx(o)}finally{db.close()}}
@@ -407,12 +444,12 @@ function go(){
  document.querySelectorAll('[data-n]').forEach(a=>a.classList.toggle('on',a.dataset.n===view));
  {const x=les||L.find(l=>l.id===store.get('at',''))||L[0];$('[data-n=learn]').setAttribute('href',hashFor(x,les?si:0))}
  const g=$('#appg');g.querySelector('.page')?.remove();
- if(view!=='learn'){$('#stage').hidden=true;$('#panel').hidden=true;$('#panel').innerHTML='';$('#inner').innerHTML='';fitDone=false;const p=document.createElement('main');p.className='page'+(view==='playground'?' fixed':'');pq=view==='practice'?loc.q:null;p.innerHTML=view==='home'?home():view==='playground'?playground():view==='practice'?practice(pq):cheat();g.appendChild(p);sync($('#ta'));$('#side').innerHTML=sideHTML();if(view==='playground'){const ex=/^(\d+)-(\d+)$/.exec(loc.a||'');if(ex&&EX[+ex[1]]?.[1][+ex[2]]){$('#ta').value=EX[+ex[1]][1][+ex[2]][1];sync($('#ta'))}renderOut();if(SQL&&!PR&&/^\s*(select|with)\b/i.test($('#ta').value)&&!/\binto\b/i.test($('#ta').value))prun(true)}
+ if(view!=='learn'){$('#stage').hidden=true;$('#panel').hidden=true;$('#panel').innerHTML='';$('#inner').innerHTML='';fitDone=false;const p=document.createElement('main');p.className='page'+(view==='playground'?' fixed':'');pq=view==='practice'?loc.q:null;pday=loc.day||null;p.innerHTML=view==='home'?home():view==='playground'?playground():pday?today(pq,pday):view==='practice'?practice(pq):cheat();g.appendChild(p);sync($('#ta'));$('#side').innerHTML=sideHTML();if(view==='playground'){const ex=/^(\d+)-(\d+)$/.exec(loc.a||'');if(ex&&EX[+ex[1]]?.[1][+ex[2]]){$('#ta').value=EX[+ex[1]][1][+ex[2]][1];sync($('#ta'))}renderOut();if(SQL&&!PR&&/^\s*(select|with)\b/i.test($('#ta').value)&&!/\binto\b/i.test($('#ta').value))prun(true)}
   if(view==='cheatsheet'){const el=loc.a&&document.getElementById('t-'+loc.a);if(el)el.scrollIntoView({block:'start'})}else{p.scrollTop=0;const on=p.querySelector('.pt.on');if(on&&!wide()){const r=on.parentElement;r.scrollLeft=on.offsetLeft-r.offsetLeft-12}}
-  document.title=({home:'Learn SQL Server',playground:'Playground',practice:'Practice',cheatsheet:'Visual cheat sheet'})[view]+' · SQL learning course';return}
+  document.title=pday?'Question of the day · SQL Field Guide':({home:'Learn SQL Server visually, free',playground:'SQL playground',practice:'SQL practice questions',cheatsheet:'Visual T-SQL cheat sheet'})[view]+' · SQL Field Guide';return}
  $('#stage').hidden=false;$('#panel').hidden=false;
  const changed=les!==loc.l;les=loc.l;si=loc.s;custom=null;if(changed)fitDone=false;store.set('at',les.id);
- document.title=les.t+' · SQL learning course';
+ pday=null;document.title=les.t+' · SQL Field Guide';
  $('#side').innerHTML=sideHTML();$('#side .on')?.scrollIntoView({block:'nearest'});
  if(!SQL){$('#inner').innerHTML='<p class="empty">Loading the SQL engine…</p>';renderSteps();return}
  renderStage();if(!wide()&&changed)scrollTo(0,0)}
@@ -434,7 +471,7 @@ $('#pq').addEventListener('keydown',e=>{const n=$('#pl').querySelectorAll('a').l
 $('#pl').addEventListener('click',e=>{if(e.target.closest('a'))$('#pal').close()});
 
 /* ---------- events ---------- */
-document.addEventListener('input',e=>{if(e.target.id!=='ta')return;sync(e.target);if(view==='practice'&&pq){pdraft[pq.id]=e.target.value;store.set('pdraft',pdraft)}if(view==='learn'&&les.steps[si].k==='practice'){drafts[les.id]=e.target.value;store.set('drafts',drafts)}});
+document.addEventListener('input',e=>{if(e.target.id!=='ta')return;sync(e.target);if(view==='practice'&&pq){const k=pkey(pq);if(pday)for(const x in pdraft)if(/^day-/.test(x)&&x!==k)delete pdraft[x];pdraft[k]=e.target.value;store.set('pdraft',pdraft)}if(view==='learn'&&les.steps[si].k==='practice'){drafts[les.id]=e.target.value;store.set('drafts',drafts)}});
 document.addEventListener('click',e=>{if(view==='learn'&&e.target.closest('[data-nx]')){e.preventDefault();setStep(si+1)}});
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPal();return}
@@ -464,10 +501,13 @@ document.addEventListener('click',e=>{
  else if(a==='prrun')prRun();
  else if(a==='prcheck'){if(!SQL)return;prRun(true);const r=check(pq,$('#ta').value);const f=$('#pfb');
   if(r.ok){const first=!pdone[pq.id];pdone[pq.id]=1;store.set('pdone',pdone);const SET=pq.top?TOPQ:PALL;const nx=SET.find(x=>!pdone[x.id]);
-   f.innerHTML=`<div class="ok"><b>Correct!</b> ${nx?`<a href="#practice/${nx.id}">Next unsolved question →</a>`:'You solved every question in this set.'}</div>`;toast(first?'Solved':'Correct');
+   const more=nx?`<a href="#practice/${nx.id}">Next unsolved question →</a>`:'You solved every question in this set.';
+   if(pday){const was=days[pday];days[pday]=1;store.set('days',days);$('#strk').innerHTML=strkHTML(pday);const s=streak(pday);f.innerHTML=`<div class="ok"><b>Correct!</b> ${s>1?`That’s ${s} days in a row.`:'Day one of your streak.'} A new question appears tomorrow. ${more}</div>`;toast(was?'Correct':'Done for today');ranFx(f);return}
+   f.innerHTML=`<div class="ok"><b>Correct!</b> ${more}</div>`;toast(first?'Solved':'Correct');
    const n=SET.filter(x=>pdone[x.id]).length;const tp=$('.ptop b');if(tp)tp.textContent=`${n} / ${SET.length} solved`;const bi=$('.ptop .bar i');if(bi)bi.style.width=100*n/SET.length+'%';
    document.querySelector('.qd.cur')?.classList.add('ok')}
   else f.innerHTML=`<div class="no"><b>Not yet.</b> ${r.m}</div>`;ranFx(f)}
+ else if(a==='inst'){if(INST){INST.prompt();INST.userChoice.finally(()=>{INST=null;paintInst()})}}
  else if(a==='prhint')$('#pfb').innerHTML=`<div class="hn"><b>Hint:</b> ${esc(pq.h)}</div>`;
  else if(a==='prsol')$('#pfb').innerHTML=`<div class="hn"><b>One solution</b><pre>${hl(fmtSql(pq.sol))}</pre><button class="btn" data-act="prusesol" style="margin-top:8px">Put in editor</button></div>`;
  else if(a==='prusesol'){const ta=$('#ta');ta.value=fmtSql(pq.sol);ta.dispatchEvent(new Event('input',{bubbles:true}))}
@@ -485,7 +525,7 @@ $('#scrim').onclick=()=>{document.body.classList.remove('open');setMenu()};
 addEventListener('resize',setMenu);if(store.get('noside',0))document.body.classList.add('noside');setMenu();
 $('#play').onclick=togglePlay;$('#replay').onclick=()=>les&&renderStage();
 addEventListener('hashchange',go);
-window.SQLFG={PALL,TOPQ,resultOf,get q(){return pq}};
+window.SQLFG={PALL,TOPQ,resultOf,dailyQ,streak,get q(){return pq}};
 playIcon();go();
 
 /* ---------- engine ---------- */

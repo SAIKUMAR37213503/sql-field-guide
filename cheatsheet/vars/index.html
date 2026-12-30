@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Variables, IF and WHILE: T-SQL cheat sheet with syntax | SQL Field Guide</title>
+<meta name="description" content="T-SQL is a programming language too: hold values, make decisions, repeat. IF and WHILE control one statement. Wrap several in BEGIN … END.">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/cheatsheet/vars/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="Variables, IF and WHILE: T-SQL cheat sheet with syntax">
+<meta property="og:description" content="T-SQL is a programming language too: hold values, make decisions, repeat. IF and WHILE control one statement. Wrap several in BEGIN … END.">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/cheatsheet/vars/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Cheat sheet","item":"https://sql-field-guide.vercel.app/cheatsheet/"},{"@type":"ListItem","position":3,"name":"Variables, IF and WHILE","item":"https://sql-field-guide.vercel.app/cheatsheet/vars/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/" class="on">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/cheatsheet/">Cheat sheet</a><span aria-hidden="true">›</span><span aria-current="page">Variables, IF and WHILE</span></nav>
+<article><p class="ey">Cheat sheet · Programming in T-SQL</p><h1>Variables, IF and WHILE</h1><p class="lede">T-SQL is a programming language too: hold values, make decisions, repeat.</p>
+<section class="st1"><h2>The picture</h2><div class="pic"><div class="flw"><div><code>@i = 1</code></div><i aria-hidden="true">→</i><div><code>@i &lt;= 3 ?</code><small>true: run the block</small></div><i aria-hidden="true">→</i><div><code>@i += 1</code><small>and test again</small></div><i aria-hidden="true">→</i><div><code>4 &lt;= 3 ?</code><small>false: leave</small></div></div></div></section>
+<section class="st1"><h2>Syntax</h2><pre class="sqlc"><code><span class="kw">DECLARE</span> <span class="va">@n</span> <span class="kw">INT</span> = <span class="nu">0</span>, <span class="va">@team</span> <span class="kw">VARCHAR</span>(<span class="nu">30</span>) = <span class="st2">&#39;Billing&#39;</span>;
+<span class="kw">SET</span> <span class="va">@n</span> += <span class="nu">1</span>;
+<span class="kw">SELECT</span> <span class="va">@n</span> = <span class="fn">COUNT</span>(*) <span class="kw">FROM</span> agents <span class="kw">WHERE</span> team = <span class="va">@team</span>;
+
+<span class="kw">IF</span> <span class="va">@n</span> &gt; <span class="nu">5</span>
+<span class="kw">BEGIN</span>
+  <span class="kw">PRINT</span> <span class="st2">&#39;Many&#39;</span>;
+<span class="kw">END</span>
+<span class="kw">ELSE</span>
+  <span class="kw">PRINT</span> <span class="st2">&#39;Few&#39;</span>;
+
+<span class="kw">WHILE</span> <span class="va">@n</span> &gt; <span class="nu">0</span>
+<span class="kw">BEGIN</span>
+  <span class="kw">SET</span> <span class="va">@n</span> -= <span class="nu">1</span>;
+  <span class="kw">IF</span> <span class="va">@n</span> = <span class="nu">2</span> <span class="kw">BREAK</span>;
+<span class="kw">END</span></code></pre><p class="tipx"><b>Remember</b> IF and WHILE control one statement. Wrap several in BEGIN … END.</p></section>
+<section class="st1"><h2>Practice questions</h2><div class="q1"><p><span class="lvb e">Easy</span> Declare <code>@team VARCHAR(30)</code> with the value <code>Engineering</code> and return the <code>agent</code> names of that team.</p><details class="rv"><summary>Hint</summary><p>DECLARE @team VARCHAR(30) = &#39;Engineering&#39;; … WHERE team = @team</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">DECLARE</span> <span class="va">@team</span> <span class="kw">VARCHAR</span>(<span class="nu">30</span>) = <span class="st2">&#39;Engineering&#39;</span>;
+<span class="kw">SELECT</span> agent
+<span class="kw">FROM</span> agents
+<span class="kw">WHERE</span> team = <span class="va">@team</span>;</code></pre></details><a href="/#practice/vars-1">Solve it in the editor</a></div><div class="q1"><p><span class="lvb m">Medium</span> Store the number of open tickets in <code>@n</code>. If it’s more than 2 return the text <code>busy</code>, otherwise <code>calm</code> (one row, one column).</p><details class="rv"><summary>Hint</summary><p>IF @n &gt; 2 SELECT &#39;busy&#39; AS mood; ELSE SELECT &#39;calm&#39; AS mood;</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">DECLARE</span> <span class="va">@n</span> <span class="kw">INT</span> = (<span class="kw">SELECT</span> <span class="fn">COUNT</span>(*) <span class="kw">FROM</span> tickets <span class="kw">WHERE</span> status = <span class="st2">&#39;open&#39;</span>);
+<span class="kw">IF</span> <span class="va">@n</span> &gt; <span class="nu">2</span> <span class="kw">SELECT</span> <span class="st2">&#39;busy&#39;</span> <span class="kw">AS</span> mood;
+<span class="kw">ELSE</span> <span class="kw">SELECT</span> <span class="st2">&#39;calm&#39;</span> <span class="kw">AS</span> mood;</code></pre></details><a href="/#practice/vars-2">Solve it in the editor</a></div><div class="q1"><p><span class="lvb h">Hard</span> With a <code>WHILE</code> loop, compute 6 factorial (1 × 2 × … × 6) in <code>@f</code> and return it.</p><details class="rv"><summary>Hint</summary><p>Multiply @f by @i, then add 1 to @i, while @i &lt;= 6.</p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">DECLARE</span> <span class="va">@i</span> <span class="kw">INT</span> = <span class="nu">1</span>, <span class="va">@f</span> <span class="kw">INT</span> = <span class="nu">1</span>;
+<span class="kw">WHILE</span> <span class="va">@i</span> &lt;= <span class="nu">6</span>
+<span class="kw">BEGIN</span>
+  <span class="kw">SET</span> <span class="va">@f</span> = <span class="va">@f</span> * <span class="va">@i</span>;
+  <span class="kw">SET</span> <span class="va">@i</span> += <span class="nu">1</span>;
+<span class="kw">END</span>;
+<span class="kw">SELECT</span> <span class="va">@f</span> <span class="kw">AS</span> factorial;</code></pre></details><a href="/#practice/vars-3">Solve it in the editor</a></div></section>
+<p class="rel">Step by step: <a href="/learn/variables/">the lesson “Variables”</a></p>
+<nav class="pn" aria-label="Topics"><a href="/cheatsheet/temp/"><small>Previous topic</small>#temp tables and @table variables</a><a class="nx" href="/cheatsheet/err/"><small>Next topic</small>TRY … CATCH and THROW</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>

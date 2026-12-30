@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parameters: defaults, OUTPUT, RETURN: SQL Server lesson with examples | SQL Field Guide</title>
+<meta name="description" content="Give a parameter a default and callers can leave it out. @team IS NULL OR team = @team means “no team given, so don&#39;t filter”.">
+<link rel="canonical" href="https://sql-field-guide.vercel.app/learn/procedure-parameters/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SQL Field Guide">
+<meta property="og:title" content="Parameters: defaults, OUTPUT, RETURN: SQL Server lesson with examples">
+<meta property="og:description" content="Give a parameter a default and callers can leave it out. @team IS NULL OR team = @team means “no team given, so don&#39;t filter”.">
+<meta property="og:url" content="https://sql-field-guide.vercel.app/learn/procedure-parameters/">
+<meta property="og:image" content="https://sql-field-guide.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A SQL query, the table it reads and the result it returns">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0d2a4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://sql-field-guide.vercel.app/"},{"@type":"ListItem","position":2,"name":"Lessons","item":"https://sql-field-guide.vercel.app/learn/"},{"@type":"ListItem","position":3,"name":"Parameters: defaults, OUTPUT, RETURN","item":"https://sql-field-guide.vercel.app/learn/procedure-parameters/"}]}</script>
+</head>
+<body class="doc">
+<header class="top"><a class="brand" href="/" aria-label="SQL Field Guide home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0d2a4f"/><ellipse cx="16" cy="9.5" rx="8" ry="3" fill="#4493f8"/><path d="M8 9.5v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12c0 1.7-3.6 3-8 3s-8-1.3-8-3z" fill="#1f6feb"/><path d="M8 15.5c0 1.7 3.6 3 8 3s8-1.3 8-3" stroke="#0d2a4f" stroke-width="1.4" fill="none"/><rect x="17" y="17" width="9" height="9" rx="2" fill="#fb8f44" stroke="#0d2a4f" stroke-width="1.4"/></svg><span>SQL <b>Field Guide</b></span></a>
+<nav class="nav" aria-label="Main"><a href="/learn/" class="on">Lessons</a><a href="/#playground">Playground</a><a href="/cheatsheet/">Cheat sheet</a><a href="/#today">Today</a></nav></header>
+<main class="dw">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">›</span><a href="/learn/">Lessons</a><span aria-hidden="true">›</span><span aria-current="page">Parameters: defaults, OUTPUT, RETURN</span></nav>
+<article><p class="ey">Advanced · Lesson 63 of 90</p><h1>Parameters: defaults, OUTPUT, RETURN</h1>
+<div class="cta"><a class="btn pri" href="/#procedure-parameters">Open the interactive lesson</a><span>Watch each query run, change it, and run it again. Free, no sign-up.</span></div>
+<section class="st1"><h2><span>1</span>Defaults make a parameter optional</h2>
+<div class="txt"><p>Give a parameter a default and callers can leave it out. <code>@team IS NULL OR team = @team</code> means “no team given, so don't filter”.</p><p>Call with names, <code>@min_rate = 20</code>: it's readable, and the order doesn't matter.</p></div><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">PROCEDURE</span> usp_find_agents
+  <span class="va">@team</span> <span class="kw">VARCHAR</span>(<span class="nu">30</span>) = <span class="kw">NULL</span>,
+  <span class="va">@min_rate</span> <span class="kw">DECIMAL</span>(<span class="nu">5</span>,<span class="nu">2</span>) = <span class="nu">0</span>
+<span class="kw">AS</span>
+<span class="kw">SELECT</span> agent, team, hourly_rate
+<span class="kw">FROM</span> agents
+<span class="kw">WHERE</span> (<span class="va">@team</span> <span class="kw">IS</span> <span class="kw">NULL</span> <span class="kw">OR</span> team = <span class="va">@team</span>)
+  <span class="kw">AND</span> hourly_rate &gt;= <span class="va">@min_rate</span>;
+<span class="kw">GO</span>
+<span class="kw">EXEC</span> usp_find_agents <span class="va">@min_rate</span> = <span class="nu">20</span>;</code></pre><div class="out"><h3>Result</h3><p class="rn">3 rows</p><div class="tw"><table><thead><tr><th>agent</th><th>team</th><th>hourly_rate</th></tr></thead><tbody><tr><td class="">Carmen Diaz</td><td class="">Engineering</td><td class="n">24.00</td></tr><tr><td class="">Hugo Laurent</td><td class="">Technical</td><td class="n">21.00</td></tr><tr><td class="">Jonas Berg</td><td class="">Engineering</td><td class="n">29.90</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>2</span>OUTPUT sends a value back</h2>
+<div class="txt"><p>An <code>OUTPUT</code> parameter works both ways: the procedure fills it and the caller reads it. Write <code>OUTPUT</code> in <b>both</b> places. Leave it out of the call and your variable stays NULL.</p></div><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">PROCEDURE</span> usp_team_stats
+  <span class="va">@team</span> <span class="kw">VARCHAR</span>(<span class="nu">30</span>),
+  <span class="va">@agents</span> <span class="kw">INT</span> <span class="kw">OUTPUT</span>,
+  <span class="va">@backlog</span> <span class="kw">INT</span> <span class="kw">OUTPUT</span>
+<span class="kw">AS</span>
+<span class="kw">SELECT</span> <span class="va">@agents</span> = <span class="fn">COUNT</span>(*), <span class="va">@backlog</span> = <span class="fn">SUM</span>(open_tickets)
+<span class="kw">FROM</span> agents
+<span class="kw">WHERE</span> team = <span class="va">@team</span>;
+<span class="kw">GO</span>
+<span class="kw">DECLARE</span> <span class="va">@a</span> <span class="kw">INT</span>, <span class="va">@b</span> <span class="kw">INT</span>;
+<span class="kw">EXEC</span> usp_team_stats <span class="st2">&#39;Billing&#39;</span>, <span class="va">@a</span> <span class="kw">OUTPUT</span>, <span class="va">@b</span> <span class="kw">OUTPUT</span>;
+<span class="kw">SELECT</span> <span class="va">@a</span> <span class="kw">AS</span> agents, <span class="va">@b</span> <span class="kw">AS</span> backlog;</code></pre><div class="out"><h3>Result</h3><p class="rn">1 row</p><div class="tw"><table><thead><tr><th>agents</th><th>backlog</th></tr></thead><tbody><tr><td class="n">3</td><td class="n">33</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>3</span>RETURN a status code</h2>
+<div class="txt"><p><code>RETURN</code> ends the procedure and hands back one whole number. By convention 0 means success. Use it for a status, and <code>OUTPUT</code> or a result set for data.</p></div><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">PROCEDURE</span> usp_check_ticket <span class="va">@id</span> <span class="kw">INT</span>
+<span class="kw">AS</span>
+<span class="kw">BEGIN</span>
+  <span class="kw">IF</span> <span class="kw">NOT</span> <span class="kw">EXISTS</span> (<span class="kw">SELECT</span> <span class="nu">1</span> <span class="kw">FROM</span> tickets <span class="kw">WHERE</span> id = <span class="va">@id</span>)
+    <span class="kw">RETURN</span> <span class="nu">1</span>;   <span class="cm">-- not found</span>
+  <span class="kw">RETURN</span> <span class="nu">0</span>;     <span class="cm">-- fine</span>
+<span class="kw">END</span>;
+<span class="kw">GO</span>
+<span class="kw">DECLARE</span> <span class="va">@rc</span> <span class="kw">INT</span>;
+<span class="kw">EXEC</span> <span class="va">@rc</span> = usp_check_ticket <span class="nu">999</span>;
+<span class="kw">SELECT</span> <span class="va">@rc</span> <span class="kw">AS</span> return_code;</code></pre><div class="out"><h3>Result</h3><p class="rn">1 row</p><div class="tw"><table><thead><tr><th>return_code</th></tr></thead><tbody><tr><td class="n">1</td></tr></tbody></table></div></div></section>
+<section class="st1"><h2><span>4</span>Forget one and it tells you</h2>
+<div class="txt"><p>A parameter without a default is required. SQL Server names the missing one: error 201.</p></div><pre class="sqlc"><code><span class="kw">EXEC</span> usp_team_stats <span class="va">@team</span> = <span class="st2">&#39;Billing&#39;</span>;</code></pre><div class="out"><h3>Result</h3><div class="rerr"><b>Msg 201, Level 16, State 1, Line 1</b><br>Procedure or function &#39;usp_team_stats&#39; expects parameter &#39;@agents&#39;, which was not supplied.<br>Give a value for it: <code>EXEC name @parameter = value;</code></div></div></section>
+<section class="st1 yt"><h2><span>5</span>Your turn</h2><p class="task">Create a procedure named usp_count_status with an input @status VARCHAR(20) and an output @n INT that receives the number of tickets with that status.</p>
+<details class="rv"><summary>Hint</summary><p>The body is one line: <code>SELECT @n = COUNT(*) FROM tickets WHERE status = @status;</code></p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">PROCEDURE</span> usp_count_status
+  <span class="va">@status</span> <span class="kw">VARCHAR</span>(<span class="nu">20</span>),
+  <span class="va">@n</span> <span class="kw">INT</span> <span class="kw">OUTPUT</span>
+<span class="kw">AS</span>
+<span class="kw">SELECT</span> <span class="va">@n</span> = <span class="fn">COUNT</span>(*) <span class="kw">FROM</span> tickets <span class="kw">WHERE</span> status = <span class="va">@status</span>;</code></pre></details>
+<a class="btn pri" href="/#procedure-parameters-5">Write it and have it checked</a></section>
+
+<nav class="pn" aria-label="Lessons"><a href="/learn/stored-procedures/"><small>Previous lesson</small>Stored procedures</a><a class="nx" href="/learn/procedures-that-write/"><small>Next lesson</small>A procedure that changes data</a></nav></article>
+</main>
+<footer class="df"><p><a href="/">SQL Field Guide</a> is a free, independent course in SQL Server’s language, T-SQL. It is not affiliated with Microsoft. The results on this page come from the course’s own practice engine, which follows SQL Server’s rules.</p></footer>
+</body>
+</html>
