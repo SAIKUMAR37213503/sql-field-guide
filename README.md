@@ -41,3 +41,5 @@ Queries and scripts are stopped after 3 seconds. That stopwatch is tied to the S
 
 The repository is connected to Vercel: every push to `main` publishes the site. Run the build and commit everything it
 writes together with your changes in `src/`. Vercel only serves the finished page (see `.vercelignore`).
+
+`google8e6ac378dbb8bd1b.html` proves to Google Search Console who owns the site. Keep it, or Google removes the access.
