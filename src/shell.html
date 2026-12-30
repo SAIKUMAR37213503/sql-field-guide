@@ -101,7 +101,7 @@ body.noside .appg{grid-template-columns:0 minmax(0,1fr) 360px}body.noside .side{
 .inner{position:absolute;left:0;top:0;width:1200px;margin:0;padding:40px 24px 40px;display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:26px 96px;align-items:start;transform-origin:0 0;will-change:transform}
 .cvbar{flex:none;display:flex;align-items:center;gap:14px;min-height:46px;padding:5px 8px 5px 16px;border-bottom:1px solid var(--line);background:var(--bg);font-size:13px;color:var(--mut)}
 .legend{display:flex;gap:14px;white-space:nowrap}
-.hint2{margin-left:auto;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hint2{margin-left:auto;margin-right:-8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:5px;background:var(--pkb)}
 .legend i.t{background:var(--tr);border:1px solid var(--acc)}
 .zone{border:1.5px dashed var(--line);border-radius:16px;padding:14px 12px 16px;position:relative}
@@ -188,14 +188,16 @@ tr.tr td:first-child{box-shadow:inset 3px 0 0 var(--acc)!important}
 .wpg .tw{border:1px solid var(--line);border-radius:8px}
 .nothing{border:1.5px dashed var(--line);border-radius:12px;padding:40px 16px;text-align:center;color:var(--mut)}
 /* canvas controls + steps */
-.ctr{flex:none;display:flex;align-items:center;gap:2px;background:var(--sub);border:1px solid var(--line);border-radius:10px;padding:3px}
+.ctr{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px;background:var(--sub);border:1px solid var(--line);border-radius:10px;padding:3px}
 .ctr .zl{font:600 12px var(--mono);color:var(--mut);min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
 .ctr button{width:32px;height:32px;border:0;border-radius:7px;background:none;cursor:pointer;display:grid;place-items:center;color:var(--ink)}
 .ctr button:hover{background:var(--btnh)}
-.jump{position:absolute;left:50%;bottom:70px;transform:translate(-50%,12px);opacity:0;pointer-events:none;display:flex;align-items:center;gap:8px;border:0;border-radius:99px;padding:8px 16px 8px 10px;background:#0d2a4f;color:#fff;font-weight:600;font-size:13.5px;box-shadow:0 8px 24px rgba(13,42,79,.35);cursor:pointer;z-index:6;transition:opacity .2s,transform .2s}
-.jump.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-.jump b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1f6feb}
-.jump:hover{background:#163c6c}
+.ctr button.t{display:flex;align-items:center;gap:6px;width:auto;padding:0 9px;font-weight:600;font-size:13px;white-space:nowrap}.ctr #play{min-width:78px}
+.ctr button[disabled]{opacity:.4;cursor:default}.ctr .dv{width:1px;height:20px;background:var(--line);margin:0 4px}
+.ctr [aria-pressed=true]{background:var(--accbg);color:var(--acc)}.ctr #play.on{background:#0d2a4f;color:#fff}
+.steps button.run{position:relative;overflow:hidden}.steps button.run::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--acc);transform-origin:0 0;animation:prog var(--ms) linear both}@keyframes prog{from{transform:scaleX(0)}}
+@keyframes again{from{opacity:0}}.inner.again{animation:again .4s ease-out}
+body.fs .top,body.fs .side,body.fs .scrim{display:none!important}body.fs .appg{height:100%;grid-template-columns:minmax(0,1fr) 340px!important}
 .steps{display:flex;align-items:center;gap:6px;padding:9px 14px;border-top:1px solid var(--line);background:var(--bg);overflow-x:auto;flex:none;scrollbar-width:thin;scroll-behavior:smooth}
 .steps button{display:flex;align-items:center;gap:8px;flex:none;border:0;background:none;border-radius:99px;padding:5px 12px 5px 5px;cursor:pointer;font-size:13.5px;color:var(--mut);white-space:nowrap}
 .steps button i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);font:600 12px var(--mono);font-style:normal}
@@ -233,7 +235,7 @@ tr.tr td:first-child{box-shadow:inset 3px 0 0 var(--acc)!important}
 .runs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:9px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--mut)}
 .runs b{font:600 11px var(--mono);background:#0d2a4f;color:#fff;border-radius:5px;padding:2px 7px}
 .runs i{font-style:normal}
-.fb{padding:0 12px}.fb:empty{display:none}
+.fb,#pfb{scroll-margin:70px 0 60px}.fb{padding:0 12px}.fb:empty{display:none}
 .fb>div{margin:0 0 12px;border-radius:8px;padding:10px 12px;font-size:14px}
 .fb .ok{border:1px solid var(--ok);background:var(--okbg)}.fb .no{border:1px solid var(--bad);background:var(--badbg)}.fb .hn{border:1px solid var(--acc);background:var(--accbg)}
 .fb pre{margin:6px 0 0;font:12.5px/1.5 var(--mono);white-space:pre-wrap}
@@ -273,25 +275,26 @@ dialog li a.sel,dialog li a:hover{background:var(--accbg);text-decoration:none}
  body.open .side{visibility:visible;transform:none;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
  body.open .scrim{display:block;position:fixed;inset:56px 0 0 0;background:rgba(1,4,9,.28);z-index:44}
  .page{grid-column:1/3}}
-@media(max-width:1250px){.appg,body.noside .appg{grid-template-columns:minmax(0,1fr) 330px}.search{min-width:0}.search span{display:none}.hint2{display:none}}
+@media(max-width:1250px){.appg,body.noside .appg{grid-template-columns:minmax(0,1fr) 330px}.search{min-width:0}.search span{display:none}.hint2{display:none}.ctr .w span{display:none}}
+@media(max-width:1599px){.hint2{display:none}}
 @media(max-width:1199px){.appg,body.noside .appg{grid-template-columns:minmax(0,1fr) 300px}.box{padding:14px}.box h2{font-size:19px}}
 @media(max-width:1020px){
- html,body{height:auto}
+ html,body{height:auto;overflow-anchor:none}
  .appg,body.noside .appg{grid-template-columns:minmax(0,1fr);height:auto}
  .stage{overflow:visible}
- .cv{height:auto;cursor:auto;overflow:visible;touch-action:auto;user-select:auto}
+ /* clip: something flying in from the side must not widen the page on a phone */
+ .cv{height:auto;cursor:auto;overflow:visible;overflow-x:clip;touch-action:auto;user-select:auto}
  .cvbar{position:sticky;top:56px;z-index:21}
  .inner{position:relative;transform:none!important;will-change:auto;gap:24px;width:auto;grid-template-columns:minmax(0,1fr);padding:36px 14px 40px}
  .appz{position:relative}.wwin{min-height:0}
- .ctr .z,.ctr .zl{display:none}
+ .ctr button.z,.ctr .zl,.ctr .dv,.ctr #tourb{display:none}
  .panel{border:0;border-bottom:1px solid var(--line);order:-1}
- .jump{display:none}
  .page{grid-column:1/-1}
  .pg{grid-template-columns:minmax(0,1fr)}
  .steps{position:sticky;bottom:0;z-index:20}}
 @media(max-width:620px){.top{gap:6px;padding:0 8px}.nav{margin:0}.nav a{padding:7px 6px;font-size:14px}.search{min-width:0;padding:0 10px}.search kbd{display:none}.brand span{display:none}.legend span+span{display:none}.shelf{grid-template-columns:1fr 1fr}.qpill{max-width:96%}}
 body.still *,body.still *::before{animation:none!important;transition:none!important}
-.zone{transition:opacity .15s}.touring .left .zone,.touring .appz{opacity:.38}.touring .zone.focus{opacity:1}#tourb[aria-pressed=true]{background:var(--accbg);color:var(--acc)}#cv.touring{scroll-behavior:auto}body:has(#cv.touring) #jump{display:none!important}.res table{border-spacing:0 5px;margin:0 8px 4px}.res thead th{padding-bottom:0}.res tbody td{background:var(--pk);border-top:1.5px solid var(--pkb);border-bottom:1.5px solid var(--pkb)}.res tbody td:first-child{border-left:1.5px solid var(--pkb);border-radius:8px 0 0 8px}.res tbody td:last-child{border-right:1.5px solid var(--pkb);border-radius:0 8px 8px 0}.res tbody tr{box-shadow:none}@keyframes rin2{from{opacity:0;transform:translateY(-22px) scale(.96)}to{opacity:1;transform:none}}.anim .res tbody tr{animation-name:rin2!important;animation-duration:.2s!important}.jump{display:none!important}.appz.stick{position:relative}.zone{cursor:pointer}.zone:hover{border-color:light-dark(#b8c0cc,#4a5361)}.flow{position:absolute;pointer-events:none;z-index:2}.flow svg{overflow:visible;display:block}.flow path{fill:none;stroke:#e5534b;stroke-width:2;stroke-dasharray:5 5;animation:flowd .9s linear infinite}.flow circle.a{fill:var(--bg);stroke:#e5534b;stroke-width:2}.flow circle.b{fill:#e5534b}.flow span{position:absolute;left:50%;transform:translate(-50%,-50%);background:var(--bg);border:1.5px solid var(--line);border-radius:99px;padding:3px 10px;font:600 12px var(--sans,system-ui);white-space:nowrap;color:var(--ink)}@keyframes flowd{to{stroke-dashoffset:-20}}.cv.touring .flow{opacity:.5}
+.zone{transition:opacity .15s}.touring .left .zone,.touring .appz{opacity:.38}.touring .zone.focus{opacity:1}#tourb[aria-pressed=true]{background:var(--accbg);color:var(--acc)}#cv.touring{scroll-behavior:auto}.res table{border-spacing:0 5px;margin:0 8px 4px}.res thead th{padding-bottom:0}.res tbody td{background:var(--pk);border-top:1.5px solid var(--pkb);border-bottom:1.5px solid var(--pkb)}.res tbody td:first-child{border-left:1.5px solid var(--pkb);border-radius:8px 0 0 8px}.res tbody td:last-child{border-right:1.5px solid var(--pkb);border-radius:0 8px 8px 0}.res tbody tr{box-shadow:none}@keyframes rin2{from{opacity:0;transform:translateY(-22px) scale(.96)}to{opacity:1;transform:none}}.anim .res tbody tr{animation-name:rin2!important;animation-duration:.2s!important}.jump{display:none!important}.appz.stick{position:relative}.zone{cursor:pointer}.zone:hover{border-color:light-dark(#b8c0cc,#4a5361)}.flow{position:absolute;pointer-events:none;z-index:2}.flow svg{overflow:visible;display:block}.flow path{fill:none;stroke:#e5534b;stroke-width:2;stroke-dasharray:5 5;animation:flowd .9s linear infinite}.flow circle.a{fill:var(--bg);stroke:#e5534b;stroke-width:2}.flow circle.b{fill:#e5534b}.flow span{position:absolute;left:50%;transform:translate(-50%,-50%);background:var(--bg);border:1.5px solid var(--line);border-radius:99px;padding:3px 10px;font:600 12px var(--sans,system-ui);white-space:nowrap;color:var(--ink)}@keyframes flowd{to{stroke-dashoffset:-20}}.cv.touring .flow{opacity:.5}
 /* ---------- visual cheat sheet ---------- */
 .vw{max-width:1180px}
 .toc{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 26px}
@@ -439,6 +442,7 @@ td.lng{white-space:pre-wrap;max-width:640px;overflow-wrap:anywhere}
 .cgr{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.cgr.three{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .chc{display:flex;flex-direction:column;gap:5px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:14px;color:var(--ink);transition:border-color .15s,transform .15s}.chc:hover{border-color:var(--acc);text-decoration:none;transform:translateY(-2px)}.chc b{font-size:15.5px;line-height:1.25}.chc small{color:var(--mut);font-size:13.5px;line-height:1.4}.chc .cf{display:flex;align-items:center;gap:10px;width:100%;margin-top:auto;padding-top:7px;font:12px var(--mono);color:var(--mut)}.chc.all{border-color:var(--ok)}
 /* ---------- question of the day, install, home footer ---------- */
+.search kbd{white-space:nowrap}@media(max-width:1020px){.search kbd{display:none}}@media(hover:none) and (pointer:coarse){.keys,.search kbd{display:none}}
 .hn2{border:1px solid var(--acc);background:var(--accbg);border-radius:8px;padding:10px 12px;font-size:14px;margin:8px 0}.hf a{text-decoration:underline}
 .day{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 36px;align-items:center;border:1px solid var(--acc);border-radius:14px;padding:18px 20px;margin:26px 0 0;background:var(--accbg)}
 .dh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 8px;font-size:14px}.dh span:last-child{color:var(--mut)}.day .pq{margin:0 0 14px;max-width:46em}.day .btn{min-height:44px;padding:0 18px}
@@ -490,9 +494,8 @@ td.lng{white-space:pre-wrap;max-width:640px;overflow-wrap:anywhere}
 <div class="appg" id="appg">
  <aside class="side" id="side" aria-label="Course"></aside><div class="scrim" id="scrim"></div>
  <section class="stage" id="stage">
-  <div class="cvbar"><div class="legend"><span><i></i>picked by query</span><span><i class="t"></i>traced from result</span></div><span class="hint2">drag to pan · scroll to zoom · click a block to frame it · double-click to fit</span><div class="ctr"><button id="play" aria-label="Autoplay steps" title="Autoplay (P)"></button><button id="replay" aria-label="Replay step" title="Replay (R)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><button id="tourb" aria-pressed="true" aria-label="Camera follows the data"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5.5h2.2l1.2-1.8h5.2l1.2 1.8H14v7H2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="8.8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="z" id="zout" aria-label="Zoom out"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" stroke="currentColor" stroke-width="1.6"/></svg></button><span class="zl" id="zl" aria-live="polite">100%</span><button class="z" id="zfit" aria-label="Fit to screen"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><button class="z" id="zin" aria-label="Zoom in"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10" stroke="currentColor" stroke-width="1.6"/></svg></button></div></div>
+  <div class="cvbar"><div class="legend"><span><i></i>picked by query</span><span><i class="t"></i>traced from result</span></div><span class="hint2">drag to pan · scroll to zoom · click a block to frame it · double-click to fit</span><div class="ctr" role="toolbar" aria-label="Lesson view"><button id="play" class="t"></button><button id="replay" class="t" title="Show this step again from the start (R)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Replay</span></button><button id="tourb" class="t w" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5.5h2.2l1.2-1.8h5.2l1.2 1.8H14v7H2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="8.8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Follow</span></button><i class="dv"></i><button class="z" id="zout" aria-label="Zoom out" title="Zoom out"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><span class="zl" id="zl">100%</span><button class="z" id="zin" aria-label="Zoom in" title="Zoom in"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><button class="z t" id="zfit" title="Zoom so that everything is in view (double-click the canvas)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3v10M14.5 3v10M4 8h8M6 5.8L3.8 8 6 10.2M10 5.8L12.2 8 10 10.2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Fit</span></button><button class="z t w" id="full" aria-pressed="false"></button></div></div>
   <div class="cv" id="cv" tabindex="-1"><div class="inner" id="inner"><p class="empty">Loading the course…</p></div></div>
-  <button class="jump" id="jump" tabindex="-1"><b aria-hidden="true">↓</b><span>Query result</span></button>
   <nav class="steps" id="steps" aria-label="Steps"></nav>
  </section>
  <aside class="panel" id="panel" aria-label="Step"></aside>

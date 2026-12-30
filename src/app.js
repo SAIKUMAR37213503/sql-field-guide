@@ -226,7 +226,7 @@ function renderPanel(c){
  const top=`<div class="box"><div class="shd"><span>STEP ${si+1} / ${n}${les.lv?` · ${les.lv}`:''}</span><span class="kind ${kind}">${kind.toUpperCase()}</span></div><h2>${esc(st.k==='practice'?'Your turn':st.t)}</h2>
   <div class="txt">${st.k==='practice'?`<p class="task">${esc(les.task)}</p><p style="color:var(--mut)">Write the query below and press <b>Check</b>. The canvas shows what your query does.</p>${done[les.id]?'<p class="kind" style="display:inline-block">SOLVED</p>':''}`:st.p||''}</div>
   <div class="nv"><button class="btn" data-act="prev"${si||li?'':' disabled'}><span aria-hidden="true">←</span> Back</button>${nextBtn}</div>
-  <div class="keys"><kbd>←</kbd> <kbd>→</kbd> step · <kbd>R</kbd> replay · <kbd>P</kbd> autoplay · or click any step below the canvas</div></div>`;
+  <div class="keys"><kbd>←</kbd> <kbd>→</kbd> step · <kbd>R</kbd> replay · <kbd>P</kbd> play · or click any step below the canvas</div></div>`;
  const code=st.k==='practice'?(drafts[les.id]??les.st):(custom??c.q??'');
  const ed=`<div class="sqlp"><div class="shd">SQL Server <small>T-SQL</small></div><div class="edbox"><pre aria-hidden="true"><code></code></pre><textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SQL editor">${esc(code)}</textarea></div>
   <div class="edbar"><button class="btn pri" data-act="run">Run</button>${st.k==='practice'?'<button class="btn blue" data-act="check">Check</button><span class="sp"></span><button class="btn" data-act="hint">Hint</button><button class="btn" data-act="expect">Expected</button><button class="btn" data-act="sol">Solution</button>':`<span class="sp"></span>${custom!==null?'<button class="btn" data-act="reset">Back to the lesson</button>':'<span style="font-size:12px;color:var(--mut);align-self:center">Edit and run your own version</span>'}`}</div>
@@ -245,7 +245,7 @@ function camApply(){const i=$('#inner'),cv=$('#cv');if(!i)return;
  if(!wide()){i.style.transform='';i.style.width='';cv.style.backgroundSize='';cv.style.backgroundPosition='';return}
  i.style.width=NW+'px';i.style.transform=`translate(${CAM.x}px,${CAM.y}px) scale(${CAM.s})`;
  cv.style.backgroundSize=`${22*CAM.s}px ${22*CAM.s}px`;cv.style.backgroundPosition=`${CAM.x}px ${CAM.y}px`;
- const l=$('#zl');if(l)l.textContent=Math.round(CAM.s*100)+'%'}
+ const l=$('#zl');if(l)l.textContent=Math.round(CAM.s*100)+'%';$('#zin').disabled=CAM.s>=1.995;$('#zout').disabled=CAM.s<=.205}
 function camStop(){cancelAnimationFrame(CAM.raf);CAM.raf=0;const d=CAM.done;CAM.done=null;d&&d(false)}
 const MOVE=280;/* ms per camera move */
 function camTo(t,ms=MOVE){camStop();return new Promise(res=>{const a={x:CAM.x,y:CAM.y,s:CAM.s},t0=performance.now();CAM.done=res;
@@ -264,7 +264,7 @@ function focusNodes(keys,pad=48,o={}){if(!wide())return Promise.resolve(false);
  const t=fitBounds({x:x0,y:y0,w:x1-x0,h:y1-y0},pad,lastFocus.lo);
  if(o.instant){camStop();Object.assign(CAM,t);camApply();return Promise.resolve(true)}return camTo(t,o.ms||MOVE)}
 function camFit(){userZoom=false;fitDone=true;return focusNodes(['db','res','app'],32,{lo:.5})}
-function zoomAt(f,px,py){camStop();const ns=clampN(CAM.s*f,.4,2),wx=(px-CAM.x)/CAM.s,wy=(py-CAM.y)/CAM.s;CAM.s=ns;CAM.x=px-wx*ns;CAM.y=py-wy*ns;userZoom=true;camApply()}
+function zoomAt(f,px,py){camStop();const ns=clampN(CAM.s*f,.2,2),wx=(px-CAM.x)/CAM.s,wy=(py-CAM.y)/CAM.s;CAM.s=ns;CAM.x=px-wx*ns;CAM.y=py-wy*ns;userZoom=true;camApply()}
 // Dashed flow line from the query result into the page, with a row-count badge.
 function linkDraw(c){$('#inner .flow')?.remove();if(!wide())return;const r=NODE.res(),a=$('#inner .wwin');if(!r||!a||!c.appRes)return;
  const R=wrect(r),A=wrect(a),x0=R.x+R.w,y0=R.y+Math.min(R.h/2,160),x1=A.x,y1=A.y+Math.min(A.h/2,140);if(x1-x0<30)return;
@@ -285,12 +285,14 @@ function linkDraw(c){$('#inner .flow')?.remove();if(!wide())return;const r=NODE.
  cv.addEventListener('wheel',e=>{if(!wide())return;e.preventDefault();stopTour();const r=cv.getBoundingClientRect();at=[e.clientX-r.left,e.clientY-r.top];
   const dy=Math.max(-80,Math.min(80,e.deltaMode===1?e.deltaY*16:e.deltaY));acc*=Math.exp(-dy*(e.ctrlKey?.01:.0022));
   if(!raf)raf=requestAnimationFrame(()=>{raf=0;const f=acc;acc=1;zoomAt(f,at[0],at[1])})},{passive:false});
- cv.addEventListener('dblclick',e=>{if(!wide()||e.target.closest('#inner .zone,button,a,textarea'))return;stopTour();focusNodes(lastShot,48)});
+ cv.addEventListener('dblclick',e=>{if(!wide()||e.target.closest('#inner .zone,button,a,textarea'))return;fitAll()});
  let lw=0,lh=0;const ro=new ResizeObserver(()=>{if(!les||view!=='learn')return;const w=cv.clientWidth,h=cv.clientHeight;if(w===lw&&h===lh)return;lw=w;lh=h;
   camApply();if(wide()&&fitDone)focusNodes(lastFocus.keys,lastFocus.pad,{instant:true,lo:lastFocus.lo})});ro.observe(cv)}
 $('#zin').onclick=()=>{stopTour();const cv=$('#cv');zoomAt(1.2,cv.clientWidth/2,cv.clientHeight/2)};
 $('#zout').onclick=()=>{stopTour();const cv=$('#cv');zoomAt(1/1.2,cv.clientWidth/2,cv.clientHeight/2)};
-$('#zfit').onclick=()=>{stopTour();camFit()};
+/* the whole step in view, however small that has to be */
+async function fitAll(){stopTour();const a={...CAM};userZoom=false;fitDone=true;await focusNodes(['db','res','app'],24,{lo:.2});if(Math.abs(a.s-CAM.s)<.005&&Math.abs(a.x-CAM.x)+Math.abs(a.y-CAM.y)<3)toast('Everything is already in view')}
+$('#zfit').onclick=fitAll;
 
 /* ---------- camera tour: database → result → page, like a film camera on every step ---------- */
 let tourOn=store.get('tour',true),tourId=0;const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -313,8 +315,8 @@ async function tour(c){stopTour();const id=tourId;if(!wide())return;
   if(!await move)return;
   if(dwell&&!await wait(dwell,id))return}
  if(id===tourId){cv.classList.remove('touring');document.querySelectorAll('#inner .focus').forEach(e=>e.classList.remove('focus'))}}
-function setTour(v){tourOn=v;store.set('tour',v);const b=$('#tourb');if(b){b.setAttribute('aria-pressed',v);b.title=v?'Camera follows the data (on)':'Camera follows the data (off)'}document.body.classList.toggle('still',!v&&RM());if(!v){stopTour()}}
-$('#tourb').onclick=()=>{setTour(!tourOn);if(tourOn&&les&&view==='learn')renderStage();else camFit()};setTour(tourOn);
+function setTour(v){tourOn=v;store.set('tour',v);const b=$('#tourb');if(b){b.setAttribute('aria-pressed',v);b.title=v?'On: each step zooms from the tables to the result. Press to turn it off':'Off: the view stays where you put it. Press to turn it on'}document.body.classList.toggle('still',!v&&RM());if(!v){stopTour()}}
+$('#tourb').onclick=()=>{setTour(!tourOn);toast(tourOn?'Follow is on: each step zooms along with the data':'Follow is off: the view stays where you put it');if(tourOn&&les&&view==='learn')renderStage();else camFit()};setTour(tourOn);
 
 /* ---------- trace on hover ---------- */
 $('#inner').addEventListener('pointerover',e=>{const tr=e.target.closest('.res tbody tr');document.querySelectorAll('#inner tr.tr').forEach(x=>x.classList.remove('tr'));if(!tr||!RES)return;
@@ -450,7 +452,7 @@ const emptySQL=()=>{if($('#ta').value.trim())return false;toast('Write a query f
 
 /* ---------- router ---------- */
 function go(){
- const loc=locate();view=loc.view;stopPlay();
+ const loc=locate();view=loc.view;if(!autoNav)stopPlay();autoNav=false;if(view!=='learn')setFull(false);
  document.body.classList.remove('open');setMenu&&setMenu();
  document.querySelectorAll('[data-n]').forEach(a=>a.classList.toggle('on',a.dataset.n===view));
  {const x=les||L.find(l=>l.id===store.get('at',''))||L[0];$('[data-n=learn]').setAttribute('href',hashFor(x,les?si:0))}
@@ -463,13 +465,20 @@ function go(){
  pday=null;document.title=les.t+' · SQL Field Guide';
  $('#side').innerHTML=sideHTML();$('#side .on')?.scrollIntoView({block:'nearest'});
  if(!SQL){$('#inner').innerHTML=ENG==='fail'?engHTML():'<p class="empty">Loading the SQL engine…</p>';$('#panel').innerHTML='';renderSteps();return}
- renderStage();if(!wide()&&changed)scrollTo(0,0)}
+ renderStage();if(!wide()&&(changed||playing))scrollTo(0,0);if(playing){if(les.steps[si].k==='practice'){stopPlay();toast('That was the lesson. Now it’s your turn')}else schedule()}}
 function setStep(i){if(i<0){const p=L[L.indexOf(les)-1];if(p)location.hash=hashFor(p,p.steps.length-1);return}
  if(i>=les.steps.length){const n=L[L.indexOf(les)+1];if(n)location.hash=hashFor(n,0);else stopPlay();return}
  location.hash=hashFor(les,i)}
-function stopPlay(){clearInterval(timer);timer=null;playIcon()}
-function playIcon(){$('#play').innerHTML=timer?'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2"/></svg>':'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l8 5-8 5z" fill="currentColor"/></svg>';$('#play').setAttribute('aria-label',timer?'Pause autoplay':'Autoplay steps')}
-function togglePlay(){if(timer){stopPlay();return}timer=setInterval(()=>{if(les.steps[si+1]&&les.steps[si+1].k!=='practice')setStep(si+1);else stopPlay()},5000);playIcon()}
+/* play: walk through the lesson by itself, with time to read each step; anything the learner does stops it */
+let playing=false,autoNav=false;
+function stopPlay(){clearTimeout(timer);timer=null;playing=false;$('#steps .run')?.classList.remove('run');playIcon()}
+function playIcon(){const b=$('#play');b.classList.toggle('on',playing);b.title=playing?'Pause (P)':'Play the whole lesson, step by step (P)';b.innerHTML=`<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="${playing?'M4 3h3v10H4zM9 3h3v10H9z':'M4.5 3l8 5-8 5z'}" fill="currentColor"/></svg><span>${playing?'Pause':'Play'}</span>`}
+function schedule(){clearTimeout(timer);const w=($('#panel .txt')?.innerText||'').split(/\s+/).length,ms=clampN(2500+w*130,4500,10000);const c=$('#steps .on');if(c){c.style.setProperty('--ms',ms+'ms');c.classList.add('run')}timer=setTimeout(()=>{autoNav=true;setStep(si+1)},ms)}
+function togglePlay(){if(playing){stopPlay();return}if(!SQL||!les)return;const nx=les.steps[si+1];playing=true;autoNav=true;playIcon();setStep(!nx||nx.k==='practice'?0:si+1);if(si===0&&(!nx||nx.k==='practice')){autoNav=false;schedule()}}
+function replay(){if(!les||!SQL)return;renderStage();const i=$('#inner');i.classList.remove('again');void i.offsetWidth;i.classList.add('again');if(playing)schedule()}
+/* full screen: the browser's own where it is allowed, and at least the whole window everywhere */
+function setFull(on){const b=document.body,was=b.classList.contains('fs');b.classList.toggle('fs',on);const x=$('#full');x.setAttribute('aria-pressed',on);x.title=on?'Leave full screen (F or Esc)':'Full screen (F)';x.innerHTML=`<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="${on?'M6 2v4H2M10 2v4h4M14 10h-4v4M2 10h4v4':'M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4'}" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>${on?'Exit':'Full screen'}</span>`;
+ if(on&&!was)document.documentElement.requestFullscreen?.()?.catch(()=>{});else if(!on&&was&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
 
 /* ---------- palette ---------- */
 let pi=0;
@@ -495,7 +504,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&document.body.classList.contains('open')){document.body.classList.remove('open');setMenu();$('#menu').focus();return}
  if(view!=='learn'||e.target.closest('input,textarea,select,dialog')||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key==='ArrowRight'){setStep(si+1);e.preventDefault()}else if(e.key==='ArrowLeft'){setStep(si-1);e.preventDefault()}
- else if(e.key==='r'||e.key==='R')renderStage();else if(e.key==='p'||e.key==='P')togglePlay()});
+ else if(e.key==='r'||e.key==='R')replay();else if(e.key==='f'||e.key==='F')$('#full').click();else if(e.key==='Escape')setFull(false);else if(e.key==='p'||e.key==='P')togglePlay()});
 function runCustom(quiet){if(emptySQL()||noEngine('run'))return;const v=$('#ta').value.trim();custom=v;const pos=$('#ta').selectionStart;renderStage();const ta=$('#ta');ta.focus();ta.setSelectionRange(pos,pos);if(!wide()&&quiet!==true)$('#cv').scrollIntoView({behavior:RM()?'auto':'smooth'})}
 document.addEventListener('click',e=>{
  const oc=e.target.closest('[data-oc]');if(oc){const i=+oc.dataset.oc,c=oc.parentElement;c.classList.toggle('open');open[i]=c.classList.contains('open')?1:0;oc.setAttribute('aria-expanded',!!open[i]);store.set('open',open);return}
@@ -508,7 +517,7 @@ document.addEventListener('click',e=>{
   if(r.ok){const first=!done[les.id];keep('done',done,les.id,1);$('#side').innerHTML=sideHTML();const n=L[L.indexOf(les)+1];
    f.innerHTML=`<div class="ok"><b>Correct!</b> ${n?`<a href="${hashFor(n,0)}">Next lesson: ${esc(n.t)} →</a>`:'You finished the whole course.'}</div>`;toast(first?'Lesson complete':'Correct')}
   else f.innerHTML=`<div class="no"><b>Not yet.</b> ${r.m}</div>`;
-  if(!wide()){f.scrollIntoView({block:'center'});f.classList.remove('ranfx');void f.offsetWidth;f.classList.add('ranfx')}}
+  f.scrollIntoView({block:wide()?'nearest':'center'});f.classList.remove('ranfx');void f.offsetWidth;f.classList.add('ranfx')}
  else if(a==='hint')$('#fb').innerHTML=`<div class="hn"><b>Hint:</b> ${les.h}</div>`;
  else if(a==='sol')$('#fb').innerHTML=`<div class="hn"><b>One solution</b><pre>${hl(fmtSql(les.sol))}</pre><button class="btn" data-act="usesol" style="margin-top:8px">Put in editor</button></div>`;
  else if(a==='usesol'){const ta=$('#ta');ta.value=fmtSql(les.sol);ta.dispatchEvent(new Event('input',{bubbles:true}))}
@@ -534,6 +543,9 @@ document.addEventListener('click',e=>{
  else if(a==='xq'){setTa(b.dataset.q,1);prun()}else if(a==='xs')setTa(b.dataset.q,1);
  else if(a==='ptab'){PTAB=b.dataset.k;renderOut()}
  else if(a==='preset'){if(PDB){PDB.close();PDB=fresh()}PR=null;$('#oex').innerHTML=explorer();renderOut();toast('The database is back to its original state')}});
+/* Hint, Expected and Solution: bring the answer into view when it opens off the screen */
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;const el=/^(prhint|prexp|prsol)$/.test(a)?$('#pfb'):/^(hint|expect|sol)$/.test(a)?$('#fb'):null;if(!el||!el.firstChild)return;el.classList.remove('ranfx');void el.offsetWidth;el.classList.add('ranfx');
+ const r=el.getBoundingClientRect(),low=innerHeight-($('#steps')?.offsetHeight&&!wide()?$('#steps').offsetHeight:0);if(r.bottom>low||r.top<56)el.scrollIntoView({block:r.height>low*.6?'start':'nearest',behavior:'auto'})});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='exs'&&t.value){const[i,j]=t.value.split('-');setTa(EX[i][1][j][1]);t.value=''}else if(t.id==='hist'&&t.value){setTa(store.get('hist',[])[+t.value]);t.value=''}});
 document.addEventListener('input',e=>{if(e.target.id!=='vq')return;const q=e.target.value.toLowerCase().trim();let n=0;document.querySelectorAll('.vg').forEach(g=>{let k=0;g.querySelectorAll('.vc').forEach(c=>{const on=!q||c.dataset.s.includes(q);c.hidden=!on;if(on)k++});g.hidden=!k;g.querySelector('.toc').hidden=!!q;n+=k});$('#vnone').hidden=!!n});
 const drawer=()=>innerWidth<1600;
@@ -541,7 +553,9 @@ function setMenu(){const b=document.body,o=drawer()?b.classList.contains('open')
 $('#menu').onclick=()=>{const b=document.body;if(drawer()){b.classList.toggle('open');if(b.classList.contains('open'))setTimeout(()=>$('#side .on')?.scrollIntoView({block:'center'}),60)}else{b.classList.toggle('noside');store.set('noside',b.classList.contains('noside')?1:0)}setMenu()};
 $('#scrim').onclick=()=>{document.body.classList.remove('open');setMenu()};
 addEventListener('resize',setMenu);if(store.get('noside',0))document.body.classList.add('noside');setMenu();
-$('#play').onclick=togglePlay;$('#replay').onclick=()=>les&&renderStage();
+$('#play').onclick=togglePlay;$('#replay').onclick=replay;$('#full').onclick=()=>setFull(!document.body.classList.contains('fs'));setFull(false);
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)setFull(false)});
+document.addEventListener('focusin',e=>{if(e.target.id==='ta')stopPlay()});
 addEventListener('hashchange',go);
 window.SQLFG={PALL,TOPQ,resultOf,dailyQ,streak,get q(){return pq}};
 playIcon();go();
