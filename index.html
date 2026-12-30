@@ -258,9 +258,10 @@ tr.tr td:first-child{box-shadow:inset 3px 0 0 var(--acc)!important}
 .meta{font-size:13px;color:var(--mut);margin:8px 0}
 dialog{border:1px solid var(--line);border-radius:14px;padding:0;width:min(560px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(1,4,9,.45)}
-dialog input{width:100%;border:0;border-bottom:1px solid var(--line);padding:16px 18px;font-size:16px;background:transparent;outline:none}
+.palh{display:flex;align-items:center;border-bottom:1px solid var(--line);padding-right:8px}#palx{flex:none;width:44px;height:44px;border:0;border-radius:8px;background:none;color:var(--mut);display:grid;place-items:center;cursor:pointer}#palx:hover{background:var(--btnh);color:var(--ink)}#pq:focus-visible{outline:none}.palh:has(#pq:focus){border-bottom-color:var(--acc);box-shadow:0 1px 0 var(--acc)}
+dialog input{flex:1;border:0;padding:16px 18px;font-size:16px;background:transparent;outline:none}
 dialog ul{list-style:none;margin:0;padding:6px;max-height:60vh;overflow-y:auto}
-dialog li a{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:8px;color:var(--ink)}
+dialog li a{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:8px;color:var(--ink)}
 dialog li a small{color:var(--mut)}
 dialog li a.sel,dialog li a:hover{background:var(--accbg);text-decoration:none}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;background:var(--ok);color:#fff;padding:10px 18px;border-radius:10px;font-weight:600;z-index:60;transition:.3s;pointer-events:none}
@@ -495,7 +496,7 @@ td.lng{white-space:pre-wrap;max-width:640px;overflow-wrap:anywhere}
  </section>
  <aside class="panel" id="panel" aria-label="Step"></aside>
 </div>
-<dialog id="pal" aria-label="Search lessons"><input id="pq" placeholder="Search lessons, topics, examples…" autocomplete="off"><ul id="pl"></ul></dialog>
+<dialog id="pal" aria-label="Search lessons"><div class="palh"><input id="pq" placeholder="Search lessons, topics, examples…" aria-label="Search lessons, topics and examples" autocomplete="off"><button id="palx" type="button" aria-label="Close search" title="Close (Esc)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div><ul id="pl"></ul></dialog>
 <div class="toast" id="toast" role="status"></div>
 <script>
 {
@@ -3149,6 +3150,10 @@ function palList(){const q=$('#pq').value.toLowerCase().trim();const hit=x=>!q||
  $('#pl').innerHTML=res.map((r,i)=>`<li><a href="${r.h}" class="${i===pi?'sel':''}">${esc(r.t)}<small>${esc(r.g)}</small></a></li>`).join('')||'<li class="empty">Nothing found</li>';$('#pl .sel')?.scrollIntoView({block:'nearest'})}
 function openPal(){const d=$('#pal');if(d.open)return;$('#pq').value='';pi=0;palList();try{d.showModal()}catch(e){d.setAttribute('open','')}$('#pq').focus()}
 $('#sbtn').onclick=openPal;
+/* a press outside the box closes it; dragging a text selection out of the box doesn't */
+{const d=$('#pal');let out=false;const off=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
+ d.addEventListener('pointerdown',e=>{out=off(e)});d.addEventListener('click',e=>{if(out&&off(e))d.close();out=false});
+ $('#palx').onclick=()=>d.close();addEventListener('hashchange',()=>{if(d.open)d.close()})}
 $('#pq').addEventListener('input',()=>{pi=0;palList()});
 $('#pq').addEventListener('keydown',e=>{const n=$('#pl').querySelectorAll('a').length;if(e.key==='ArrowDown'){pi=(pi+1)%Math.max(n,1);palList();e.preventDefault()}else if(e.key==='ArrowUp'){pi=(pi-1+n)%Math.max(n,1);palList();e.preventDefault()}else if(e.key==='Enter'){const a=$('#pl a.sel');if(a){location.hash=a.getAttribute('href');$('#pal').close()}}});
 $('#pl').addEventListener('click',e=>{if(e.target.closest('a'))$('#pal').close()});

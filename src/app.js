@@ -466,6 +466,10 @@ function palList(){const q=$('#pq').value.toLowerCase().trim();const hit=x=>!q||
  $('#pl').innerHTML=res.map((r,i)=>`<li><a href="${r.h}" class="${i===pi?'sel':''}">${esc(r.t)}<small>${esc(r.g)}</small></a></li>`).join('')||'<li class="empty">Nothing found</li>';$('#pl .sel')?.scrollIntoView({block:'nearest'})}
 function openPal(){const d=$('#pal');if(d.open)return;$('#pq').value='';pi=0;palList();try{d.showModal()}catch(e){d.setAttribute('open','')}$('#pq').focus()}
 $('#sbtn').onclick=openPal;
+/* a press outside the box closes it; dragging a text selection out of the box doesn't */
+{const d=$('#pal');let out=false;const off=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
+ d.addEventListener('pointerdown',e=>{out=off(e)});d.addEventListener('click',e=>{if(out&&off(e))d.close();out=false});
+ $('#palx').onclick=()=>d.close();addEventListener('hashchange',()=>{if(d.open)d.close()})}
 $('#pq').addEventListener('input',()=>{pi=0;palList()});
 $('#pq').addEventListener('keydown',e=>{const n=$('#pl').querySelectorAll('a').length;if(e.key==='ArrowDown'){pi=(pi+1)%Math.max(n,1);palList();e.preventDefault()}else if(e.key==='ArrowUp'){pi=(pi-1+n)%Math.max(n,1);palList();e.preventDefault()}else if(e.key==='Enter'){const a=$('#pl a.sel');if(a){location.hash=a.getAttribute('href');$('#pal').close()}}});
 $('#pl').addEventListener('click',e=>{if(e.target.closest('a'))$('#pal').close()});
