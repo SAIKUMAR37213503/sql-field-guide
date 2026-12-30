@@ -2977,8 +2977,8 @@ function focusNodes(keys,pad=48,o={}){if(!wide())return Promise.resolve(false);
  const x0=Math.min(...rs.map(r=>r.x)),y0=Math.min(...rs.map(r=>r.y)),x1=Math.max(...rs.map(r=>r.x+r.w)),y1=Math.max(...rs.map(r=>r.y+r.h));
  const t=fitBounds({x:x0,y:y0,w:x1-x0,h:y1-y0},pad,lastFocus.lo);
  if(o.instant){camStop();Object.assign(CAM,t);camApply();return Promise.resolve(true)}return camTo(t,o.ms||MOVE)}
-function camFit(){userZoom=false;fitDone=true;return focusNodes(['db','res','app'],32,{lo:.5})}
-function zoomAt(f,px,py){camStop();const ns=clampN(CAM.s*f,.2,2),wx=(px-CAM.x)/CAM.s,wy=(py-CAM.y)/CAM.s;CAM.s=ns;CAM.x=px-wx*ns;CAM.y=py-wy*ns;userZoom=true;camApply()}
+function camFit(){setFit(false);userZoom=false;fitDone=true;return focusNodes(['db','res','app'],32,{lo:.5})}
+function zoomAt(f,px,py){camStop();setFit(false);const ns=clampN(CAM.s*f,.2,2),wx=(px-CAM.x)/CAM.s,wy=(py-CAM.y)/CAM.s;CAM.s=ns;CAM.x=px-wx*ns;CAM.y=py-wy*ns;userZoom=true;camApply()}
 // Dashed flow line from the query result into the page, with a row-count badge.
 function linkDraw(c){$('#inner .flow')?.remove();if(!wide())return;const r=NODE.res(),a=$('#inner .wwin');if(!r||!a||!c.appRes)return;
  const R=wrect(r),A=wrect(a),x0=R.x+R.w,y0=R.y+Math.min(R.h/2,160),x1=A.x,y1=A.y+Math.min(A.h/2,140);if(x1-x0<30)return;
@@ -2989,11 +2989,11 @@ function linkDraw(c){$('#inner .flow')?.remove();if(!wide())return;const r=NODE.
 {const cv=$('#cv');let dr=null;
  cv.addEventListener('pointerdown',e=>{if(!wide()||e.button||e.target.closest('button,a,textarea,input,select,.res tbody tr'))return;dr={x:e.clientX,y:e.clientY,id:e.pointerId,m:false}});
  cv.addEventListener('pointermove',e=>{if(!dr)return;const dx=e.clientX-dr.x,dy=e.clientY-dr.y;
-  if(!dr.m){if(Math.abs(dx)+Math.abs(dy)<4)return;dr.m=true;cv.setPointerCapture(dr.id);cv.classList.add('drag');stopTour()}
+  if(!dr.m){if(Math.abs(dx)+Math.abs(dy)<4)return;dr.m=true;setFit(false);cv.setPointerCapture(dr.id);cv.classList.add('drag');stopTour()}
   camStop();CAM.x+=dx;CAM.y+=dy;dr.x=e.clientX;dr.y=e.clientY;userZoom=true;camApply();e.preventDefault()});
  const end=e=>{const d=dr;dr=null;cv.classList.remove('drag');
   // a click (no drag) on a block frames that block
-  if(d&&!d.m&&e.type==='pointerup'){const z=e.target.closest('#inner .zone');if(z){stopTour();userZoom=true;focusNodes([z.classList.contains('appz')?'app':z.previousElementSibling?'res':'db'],40)}}};
+  if(d&&!d.m&&e.type==='pointerup'){const z=e.target.closest('#inner .zone');if(z){stopTour();setFit(false);userZoom=true;focusNodes([z.classList.contains('appz')?'app':z.previousElementSibling?'res':'db'],40)}}};
  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
  let acc=1,raf=0,at=[0,0];
  cv.addEventListener('wheel',e=>{if(!wide())return;e.preventDefault();stopTour();const r=cv.getBoundingClientRect();at=[e.clientX-r.left,e.clientY-r.top];
@@ -3004,8 +3004,11 @@ function linkDraw(c){$('#inner .flow')?.remove();if(!wide())return;const r=NODE.
   camApply();if(wide()&&fitDone)focusNodes(lastFocus.keys,lastFocus.pad,{instant:true,lo:lastFocus.lo})});ro.observe(cv)}
 $('#zin').onclick=()=>{stopTour();const cv=$('#cv');zoomAt(1.2,cv.clientWidth/2,cv.clientHeight/2)};
 $('#zout').onclick=()=>{stopTour();const cv=$('#cv');zoomAt(1/1.2,cv.clientWidth/2,cv.clientHeight/2)};
-/* the whole step in view, however small that has to be */
-async function fitAll(){stopTour();const a={...CAM};userZoom=false;fitDone=true;await focusNodes(['db','res','app'],24,{lo:.2});if(Math.abs(a.s-CAM.s)<.005&&Math.abs(a.x-CAM.x)+Math.abs(a.y-CAM.y)<3)toast('Everything is already in view')}
+/* Fit is a switch: on shows the whole step, however small that has to be; off goes back to the step's normal view */
+let fitted=false;
+function setFit(on){fitted=on;const b=$('#zfit');b.setAttribute('aria-pressed',on);b.title=on?'Back to the normal view':'Zoom out until everything is in view (double-click the canvas)'}
+async function fitAll(){stopTour();userZoom=false;fitDone=true;if(fitted){setFit(false);await focusNodes(lastShot,lastShot.length>1?40:56);return}
+ const a={...CAM};setFit(true);await focusNodes(['db','res','app'],24,{lo:.2});if(fitted&&Math.abs(a.s-CAM.s)<.005&&Math.abs(a.x-CAM.x)+Math.abs(a.y-CAM.y)<3){setFit(false);toast('Everything is already in view')}}
 $('#zfit').onclick=fitAll;
 
 /* ---------- camera tour: database → result → page, like a film camera on every step ---------- */
@@ -3015,7 +3018,7 @@ const wait=(ms,id)=>new Promise(r=>setTimeout(()=>r(id===tourId),ms));
 const finite=a=>a.effect?.getTiming?.().iterations!==Infinity;
 function holdIn(el){el?.getAnimations?.({subtree:true}).forEach(a=>{if(finite(a)){a.pause();a.currentTime=0}})}
 function playIn(el,skip){const an=(el?.getAnimations?.({subtree:true})||[]).filter(finite);if(skip&&an.length){const m=Math.min(...an.map(a=>a.effect.getTiming().delay||0));an.forEach(a=>a.currentTime=Math.max(0,m-120))}an.forEach(a=>a.play())}
-async function tour(c){stopTour();const id=tourId;if(!wide())return;
+async function tour(c){stopTour();setFit(false);const id=tourId;if(!wide())return;
  const shots=c.fig?[[['db'],0]]:c.ph==='idle'?[[['app'],0]]:c.ph==='send'?[[['db'],160],[['db','res'],0]]:c.defn?[[['db'],420],[['db','app'],0]]:c.st.k==='change'?($('#inner .left').offsetHeight*.55>$('#cv').clientHeight-64?[[['db'],700],[['res','app'],0]]:[[['db'],260],[['db','res','app'],0]]):[[['db'],160],[['db','res'],260],[['res','app'],0]];
  lastShot=shots[shots.length-1][0];
  if(!tourOn||custom!==null||c.st.k==='practice'){if(!fitDone)await focusNodes(['db','res','app'],32,{instant:true,lo:.5}),fitDone=true;else if(custom!==null&&!c.fig){const tall=$('#inner .left').offsetHeight*.6>$('#cv').clientHeight-64;if(tall){const v=$('#cv').clientHeight-70,a=wrect(NODE.res()),b=wrect(NODE.app()),h=Math.max(a.y+a.h,b.y+b.h)-Math.min(a.y,b.y);lastShot=h*.62>v?['res']:['res','app'];userZoom=false;await focusNodes(lastShot,34)}else{lastShot=['db','res','app'];await camFit()}}else if(!userZoom)camFit();return}
