@@ -35,7 +35,7 @@ same files, running every query to get its result. Don't edit those by hand. The
 The browser downloads the database engine (sql.js 1.17.0, which is SQLite 3.54.1 as WebAssembly) from a public server. `vendor/`
 holds an unchanged copy for networks that block those servers, and a plain JavaScript version for browsers without WebAssembly.
 The page checks the public copy against its published SHA-256 fingerprint (`ENGINE` and `SRI` in `build.py`) and refuses anything else.
-The practice engine was compared with SQL Server 2025 on more than 1,200 queries; `src/tsql.js` follows its results, error numbers and messages.
+The practice engine was compared with SQL Server 2025 on about 1,200 queries; `src/tsql.js` follows its results, error numbers and messages.
 `src/seeddb.js` builds the practice database once, so browsers open a finished file instead of running the script. The two fonts
 (Mona Sans and JetBrains Mono, both under the SIL Open Font License) are served from `fonts/`.
 Queries and scripts are stopped after 3 seconds. That stopwatch is tied to the SQLite version: when you upgrade the engine, update
