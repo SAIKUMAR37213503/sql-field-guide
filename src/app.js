@@ -24,15 +24,18 @@ let pdone=store.get('pdone',{}),pdraft=store.get('pdraft',{}),pq=null;
 let done=store.get('done',{}),drafts=store.get('drafts',{}),open=store.get('open',{0:1});
 let SQL=null,PDB=null;
 let SEEDED=null;/* seed once, then open copies of the finished file */
+/* the practice database, made by the build (src/seeddb.js); built here from its script if that copy is missing */
+const SEEDDB='/*SEEDDB*/';
+const seedBytes=()=>{if(SEEDDB.length>99)try{return Uint8Array.from(atob(SEEDDB),c=>c.charCodeAt(0))}catch(e){}const d=new SQL.Database();TSQL.run(SEED,d);const x=d.export();d.close();return x};
 /* a single connection: exclusive locking skips a slow file check before every statement */
-const fresh=()=>{if(!SEEDED){const d=new SQL.Database();TSQL.run(SEED,d);SEEDED=d.export();d.close()}const d=new SQL.Database(SEEDED);d.exec('PRAGMA foreign_keys=ON;PRAGMA locking_mode=EXCLUSIVE;PRAGMA journal_mode=MEMORY');TSQL.watch(SQL,d);return d};
+const fresh=()=>{SEEDED=SEEDED||seedBytes();const d=new SQL.Database(SEEDED);d.exec('PRAGMA foreign_keys=ON;PRAGMA locking_mode=EXCLUSIVE;PRAGMA journal_mode=MEMORY');TSQL.watch(SQL,d);return d};
 /* the learner writes T-SQL; TSQL checks it by SQL Server's rules and runs it on the in-browser engine */
 function exec(sql,db){const own=!db;db=db||fresh();try{return TSQL.run(sql,db)}catch(e){return{changes:0,...(e.partial||{sets:[],msgs:[]}),err:e.message}}finally{if(own)db.close()}}
 /* why the last script was stopped, if it was: Check doesn't run it again */
 const halted=r=>r&&r.err&&/so it was stopped/.test(r.err)?r.err:'';let HALT='';
 const last=r=>r.sets&&r.sets.length?r.sets[r.sets.length-1]:null;
 const KW=new Set('select from where and or not any all some in is null like between order by asc desc top percent ties offset fetch next only group having join inner left right full outer cross on as distinct case when then else end union all intersect except with insert into values update set delete create table view primary key foreign references unique check default identity drop alter add column index constraint if exists over partition within rows range unbounded preceding following current row begin commit rollback transaction tran declare truncate pivot unpivot for go apply merge using matched target source output if while break continue return try catch throw raiserror exec execute procedure proc function trigger after instead of returns returning declare set nocount xact_abort cursor open close fetch deallocate next fast_forward local rollup cube grouping sets recursive option maxrecursion include clustered nonclustered save level isolation snapshot committed uncommitted repeatable serializable read grant deny revoke role to member user schema persisted sequence json path openjson root sysname money time int bigint bit decimal numeric float varchar nvarchar char date datetime2 print'.split(' '));
-function hl(s){return s.replace(/(--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^']|'')*'?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)(\s*\()?|([@#]{1,2}\w+)|([^A-Za-z0-9_'@#\/-]+|[-\/])/g,(m,cm,st,nu,w,par,va)=>{
+function hl(s){return s.replace(/(--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^']|'')*'?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)(\s*\()?|([@#]{1,2}\w+)|([^A-Za-z0-9_'@#/-]+|[-/])/g,(m,cm,st,nu,w,par,va)=>{
  if(va)return`<span class="va">${esc(va)}</span>`;
  if(cm)return`<span class="cm">${esc(cm)}</span>`;if(st)return`<span class="st2">${esc(st)}</span>`;if(nu)return`<span class="nu">${nu}</span>`;
  if(w){const k=KW.has(w.toLowerCase());if(par&&!k&&!ALLT.includes(w))return`<span class="fn">${esc(w)}</span>${esc(par)}`;return(k?`<span class="kw">${esc(w)}</span>`:esc(w))+(par?esc(par):'')}return esc(m)})}
@@ -90,7 +93,6 @@ L.forEach(l=>l.steps.push({t:'Your turn',k:'practice',ph:'idle',p:''}));
 /* ---------- state ---------- */
 const SITE='/*SITE*/';
 let les=null,si=0,custom=null,anim=true,timer=null,view='learn';
-const Z={s:1,x:0,y:0};
 function locate(){let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){h='home'}if(!h||h==='home')return{view:'home'};if(h==='today'){const d=dkey();return{view:'practice',q:dailyQ(d),day:d}}if(/^playground(\/|$)/.test(h))return{view:'playground',a:h.split('/')[1]||''};
  if(/^cheatsheet(\/|$)/.test(h))return{view:'cheatsheet',a:h.split('/')[1]||''};
  if(/^practice(\/|$)/.test(h)){const id=h.split('/')[1]||'';const set=id==='top'||/^top-/.test(id)?TOPQ:PALL;return{view:'practice',q:[...PALL,...TOPQ].find(x=>x.id===id)||set.find(x=>!pdone[x.id])||set[0]}}
@@ -108,13 +110,15 @@ function sideHTML(){
   <ul>${ls.map(l=>`<li><a href="${hashFor(l,0)}" class="${les===l&&view==='learn'?'on':''}"><span class="dot${done[l.id]?' done':''}"></span>${esc(l.t)}</a></li>`).join('')}</ul></div>`}).join('')}</div>
  <div class="ft">Progress <div class="bar"><i style="width:${n/L.length*100}%"></i></div><span>${n} / ${L.length}</span></div>`}
 
+let sideNow='';
+function drawSide(){const h=sideHTML();if(h===sideNow)return false;sideNow=h;$('#side').innerHTML=h;return true}
+
 /* ---------- step computation ---------- */
 const CAP=40;/* big tables show their first rows, plus the picked ones */
 function snap(db,tables,extra={}){const o={},cat=TSQL.catalog(db);for(const t of tables){const e=cat.get(t.toLowerCase());if(!e)continue;try{const q='`'+e.n+'`',ty=e.cols.map(c=>c.ty.k==='dec'&&c.ty.s<3?c.ty.s:null),cols=e.cols.map(c=>c.n);
   if(e.view){const r=TSQL.run(`SELECT * FROM [${e.n}]`,db).sets[0];o[t]={cols,rows:r.values.slice(0,CAP).map((v,i)=>[i+1,...v]),n:r.values.length,dec:ty,view:1};continue}
   const n=db.exec(`SELECT COUNT(*) FROM ${q}`)[0].values[0][0],P=extra[t];const w=n>CAP?` WHERE rowid IN (SELECT rowid FROM ${q} ORDER BY rowid LIMIT ${P&&P.size?6:14})${P&&P.size?` OR rowid IN (${[...P].slice(0,14).join(',')})`:''}`:'';
   const r=db.exec(`SELECT rowid AS __r, ${cols.map(c=>'`'+c+'`').join(', ')} FROM ${q}${w} ORDER BY rowid`)[0];o[t]={cols,rows:r?r.values:[],n,dec:ty,temp:e.n[0]==='#',ix:cat.ix.filter(i=>i.t.toLowerCase()===e.n.toLowerCase())}}catch(x){}}return o}
-const tableExists=(db,t)=>TSQL.catalog(db).has(t.toLowerCase());
 const objs=db=>{const o=TSQL.objects(db);return[...o.views.map(x=>({k:'view',n:x.n,s:x.cols.map(c=>c.n).join(', '),d:x.def})),...o.procs.map(x=>({k:'procedure',n:x.n,s:x.sig,d:x.def})),...o.funcs.map(x=>({k:'function',n:x.n,s:x.sig,d:x.def})),...o.trigs.map(x=>({k:'trigger',n:x.n,s:`on ${x.on} · after ${x.ev.join(', ').toLowerCase()}`,d:x.def}))]};
 function picksFrom(spec,db){const o={};for(const t in spec){const c=spec[t];if(c==='*')o[t]='*';else if(!c)o[t]=new Set();else try{const r=db.exec(`SELECT rowid FROM ${t} WHERE ${c}`);o[t]=new Set(r.length?r[0].values.map(v=>v[0]):[])}catch(e){}}return o}
 function traceMap(res,shown){if(!res)return[];const out=[];res.columns.forEach((rc,ri)=>{const n=rc.toLowerCase();
@@ -123,26 +127,33 @@ function traceMap(res,shown){if(!res)return[];const out=[];res.columns.forEach((
   else if(/_id$/.test(n)){if(t===n.replace(/_id$/,'s')&&!(t==='tickets'&&shown.includes('csat')))out.push([t,'id',ri]);else if(T.cols.includes(n))out.push([t,n,ri])}
   else if(['name','agent','city'].includes(n)&&T.cols.includes(n)&&!(n==='city'&&shown.length>1))out.push([t,n,ri])}});return out}
 let TS={},RES=null,TR=[];
-function compute(){
- const st=les.steps[si];const db=fresh();if(les.setup)TSQL.run(les.setup,db);
- if(st.k!=='practice')for(let j=0;j<si;j++){const s=les.steps[j];if(s.k==='change'&&s.q)try{TSQL.run(s.q,db)}catch(e){}}
- const q=custom??st.q,ph=custom?'done':st.ph||'done';
- if(st.fig&&custom===null){db.close();TS={};return{st,q:null,ph:'idle',fig:st.fig(),shown:[],after:{},picks:{},refs:new Set()}}
- const want=(!custom&&st.tables)||null,run=q&&ph!=='idle';
+function compute(l=les,i=si,cu=custom){
+ const st=l.steps[i];const db=fresh();if(l.setup)TSQL.run(l.setup,db);
+ if(st.k!=='practice')for(let j=0;j<i;j++){const s=l.steps[j];if(s.k==='change'&&s.q)try{TSQL.run(s.q,db)}catch(e){}}
+ const q=cu??st.q,ph=cu?'done':st.ph||'done';
+ if(st.fig&&cu===null){db.close();return{ts:{},halt:'',st,q:null,ph:'idle',fig:st.fig(),shown:[],after:{},picks:{},refs:new Set()}}
+ const want=(!cu&&st.tables)||null,run=q&&ph!=='idle';
  const pre=want||touched(db,q),before=run?snap(db,[...new Set([...pre,...touched(db,q)])]):null,ob=objs(db);
- let appRes=null;if(st.stale&&!custom){try{appRes=TSQL.run(st.aq,db).sets.pop()}catch(e){}}
- let r=null;if(run)r=exec(q,db);HALT=halted(r);
- let shown=[...new Set(want||(q?[...pre,...touched(db,q)]:[]))];if(!shown.length)shown=les.tables||touched(db,les.sol);
+ let appRes=null;if(st.stale&&!cu){try{appRes=TSQL.run(st.aq,db).sets.pop()}catch(e){}}
+ let r=null;if(run)r=exec(q,db);
+ let shown=[...new Set(want||(q?[...pre,...touched(db,q)]:[]))];if(!shown.length)shown=l.tables||touched(db,l.sol);
  const oa=objs(db).map(o=>({...o,nu:run&&!ob.some(x=>x.n===o.n&&x.d===o.d)}));
- let picks={};if(run&&(!r.wrote||r.pick)){picks=(!custom&&st.pick)?picksFrom(st.pick,db):{};const k=r.pick;if(!Object.keys(picks).length&&k&&shown.includes(k.t))try{const x=TSQL.raw(db,k.s)[0];picks={[k.t]:new Set(x?x.values.map(v=>v[0]):[])}}catch(e){}}
+ let picks={};if(run&&(!r.wrote||r.pick)){picks=(!cu&&st.pick)?picksFrom(st.pick,db):{};const k=r.pick;if(!Object.keys(picks).length&&k&&shown.includes(k.t))try{const x=TSQL.raw(db,k.s)[0];picks={[k.t]:new Set(x?x.values.map(v=>v[0]):[])}}catch(e){}}
  const after=snap(db,shown,picks);shown=shown.filter(t=>after[t]||before&&before[t]).slice(0,5);
  const isWrite=!!(run&&r.wrote);
- if(!st.stale||custom){if(!custom&&st.aq&&run){try{appRes=TSQL.run(st.aq,db).sets.pop()}catch(e){}}else if(r&&r.sets.length)appRes=last(r);else if(custom&&isWrite&&!r.err&&after[shown[0]]){const T=after[shown[0]];appRes={columns:T.cols,values:T.rows.map(x=>x.slice(1))}}}
+ if(!st.stale||cu){if(!cu&&st.aq&&run){try{appRes=TSQL.run(st.aq,db).sets.pop()}catch(e){}}else if(r&&r.sets.length)appRes=last(r);else if(cu&&isWrite&&!r.err&&after[shown[0]]){const T=after[shown[0]];appRes={columns:T.cols,values:T.rows.map(x=>x.slice(1))}}}
  let plan=null;if(st.plan&&run&&!r.err)try{plan=TSQL.plan(q,db)}catch(e){}
  const refs=new Set((strip(q||'').toLowerCase().match(/[a-z_]+/g)||[]));const star=/select\s+(distinct\s+)?(top\s*\(?\s*\d+\s*\)?\s+(percent\s+)?(with\s+ties\s+)?)?(\w+\.)?\*/i.test(q||'');
  db.close();
  const defn=run&&!r.err&&!r.sets.length&&oa.some(o=>o.nu);
- TS=after;return{st,q,ph,shown,defn,before:isWrite?before:null,after,r,picks,refs,star,isWrite,appRes,objs:oa,plan}}
+ return{ts:after,halt:halted(r),st,q,ph,shown,defn,before:isWrite?before:null,after,r,picks,refs,star,isWrite,appRes,objs:oa,plan}}
+
+/* finished steps are kept, and the next one is prepared while the learner reads; steps that use the clock are always run again */
+const READY=new Map(),CLOCK=/GETDATE|SYSDATETIME|SYSUTCDATETIME|CURRENT_TIMESTAMP|NEWID|RAND\s*\(/i;let ahead=0;
+function stepData(l,i){const k=l.id+'/'+i;let c=READY.get(k);if(c)return c;c=compute(l,i,null);
+ if(!CLOCK.test(l.steps.slice(0,i+1).map(s=>(s.q||'')+(s.aq||'')).join()+(l.setup||''))){READY.set(k,c);if(READY.size>30)READY.delete(READY.keys().next().value)}return c}
+const idle=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:3000}):setTimeout(f,60);
+function lookAhead(){clearTimeout(ahead);ahead=setTimeout(()=>idle(()=>{if(view!=='learn'||!SQL||!les)return;const nl=L[L.indexOf(les)+1];try{if(les.steps[si+1])stepData(les,si+1);else if(nl)stepData(nl,0)}catch(e){}}),1400)}
 
 /* ---------- canvas rendering ---------- */
 function dbCard(t,d,c){
@@ -151,7 +162,7 @@ function dbCard(t,d,c){
  let rows=T.rows.map(r=>({r,cl:bm&&!bm.has(r[0])&&T.n<=CAP&&!T.view?'add':P?(P==='*'||P.has(r[0])?'pk':'dim'):''}));
  if(bm&&!T.view&&(T.n??0)<=CAP)B.rows.forEach(r=>{if(!am.has(r[0]))rows.push({r,cl:'del'})}),rows.sort((a,b)=>a.r[0]-b.r[0]);
  const pc=P?(P==='*'?T.rows.length:P.size):0;
- const tot=c.shown.reduce((a,x)=>a+((c.after[x]||{rows:[]}).rows.length),0),lim=c.shown.length>2?8:c.shown.length>1&&tot>30?12:99,full=rows.length;
+ const tot=c.shown.reduce((a,x)=>a+((c.after[x]||{rows:[]}).rows.length),0),lim=c.shown.length>2?8:c.shown.length>1&&tot>30?12:99;
  if(rows.length>lim+1){const hot=x=>x.cl&&x.cl!=='dim'||bm&&bm.has(x.r[0])&&x.r.some((v,j)=>v!==bm.get(x.r[0])[j]),keep=new Set(rows.filter(hot).slice(0,lim));for(const x of rows){if(keep.size>=lim)break;keep.add(x)}rows=rows.filter(x=>keep.has(x))}
  return `<div class="card db"><div class="chd"><span class="tic"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1.5h12v11H1zM1 5h12M1 8.5h12M5 1.5v11" fill="none" stroke="#fff" stroke-width="1.3"/></svg></span><b>${esc(t)}</b>${T.view?'<span class="tg2">view</span>':t[0]==='#'?'<span class="tg2">temp</span>':''}${gone?'<span class="tg2 bad">dropped</span>':''}<span class="cnt">${(gone?0:T.n??T.rows.length).toLocaleString('en')} rows${P?` · ${pc} picked`:''}</span></div>${T.ix&&T.ix.length?`<div class="ixs">${T.ix.map(i=>`<span title="Index">⚡ ${esc(i.n)} (${esc(i.c.map(x=>x[0]).join(', '))}${i.inc.length?` + ${esc(i.inc.join(', '))}`:''})</span>`).join('')}</div>`:''}
  <div class="tw"><table><thead><tr>${T.cols.map(h=>`<th class="${c.star||c.refs.has(h.toLowerCase())?'on':''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((x,i)=>{const p=bm&&!T.view&&x.cl===''&&B.cols.join()===T.cols.join()?bm.get(x.r[0]):null;
@@ -206,19 +217,19 @@ function appCard(c){ERR=!!(c.r&&c.r.err);
  return `<div class="zone appz"><div class="wtag">${tag}</div><h6>APP</h6><div class="wwin"><div class="wbar"><i></i><i></i><i></i><span>${esc(a.u)}</span></div><div class="wpg"><h4>${esc(a.h)}</h4><div class="sub">${sub}</div>${appBody(a.k,c.appRes,ph,c.st)}</div></div></div>`}
 const inner0=()=>$('#inner');
 function renderStage(){
- const c=compute();const q=c.q;
+ const c=custom===null?stepData(les,si):compute();const q=c.q;TS=c.ts;HALT=c.halt;lookAhead();
  RES=null;TR=[];
- if(c.fig){inner0().innerHTML=`<div class="left full"><div class="zone figz"><h6>THE IDEA</h6><div class="figb">${c.fig}</div></div></div>`;$('#cv').classList.toggle('anim',anim);anim=true;camApply();renderSteps();renderPanel(c);tour(c);return}
+ if(c.fig){inner0().innerHTML=`<div class="left full"><div class="zone figz"><h6>THE IDEA</h6><div class="figb">${c.fig}</div></div></div>`;$('#cv').classList.toggle('anim',anim);anim=true;renderSteps();renderPanel(c);camApply();showStep();tour(c);return}
  const pill=q&&c.ph!=='idle'?`<div class="qpill${custom?' you':''}"><b>${custom?'✎':'←'}</b><span>${esc(q.replace(/\s+/g,' ').trim())}</span></div>`:'';
  const inner=$('#inner');
  inner.innerHTML=`<div class="left"><div class="zone">${pill}<h6>DATABASE</h6><div class="dbz">${(o=>c.objs&&c.objs.some(x=>x.nu)?objCard(c)+o:o+objCard(c))(c.shown.map(t=>dbCard(t,0,c)).join(''))||(c.st.k==='practice'?'<p class="empty">This table doesn&rsquo;t exist yet. Write the statement in the editor and press <b>Run</b> to see it here.</p>':'<p class="empty">No tables in this query.</p>')}</div></div><div class="zone"><h6>QUERY RESULT</h6>${resCard(c)}</div></div>${appCard(c)}`;
+ $('#cv').classList.toggle('anim',anim);anim=true;renderSteps();renderPanel(c);
  if(wide()){const d=NODE.db(),l=$('#inner .left'),a=NODE.app();a.style.marginTop=d.offsetHeight>430&&!c.defn?Math.max(0,Math.min(d.offsetHeight+26,l.offsetHeight-a.offsetHeight))+'px':''}
- $('#cv').classList.toggle('anim',anim);anim=true;
- camApply();linkDraw(c);
- renderSteps();renderPanel(c);tour(c)}
-function renderSteps(){const n=les.steps.length;
- $('#steps').innerHTML=les.steps.map((s,i)=>`${i?'<span class="sep"></span>':''}<button data-step="${i}" class="${i===si?'on':''}${i<si?' seen':''}${s.k==='practice'?' pr':''}" aria-current="${i===si?'step':'false'}"><i>${i+1}</i>${esc(s.t)}</button>`).join('');
- $('#steps .on')?.scrollIntoView({block:'nearest',inline:'nearest'})}
+ camApply();linkDraw(c);showStep();tour(c)}
+function renderSteps(){
+ $('#steps').innerHTML=les.steps.map((s,i)=>`${i?'<span class="sep"></span>':''}<button data-step="${i}" class="${i===si?'on':''}${i<si?' seen':''}${s.k==='practice'?' pr':''}" aria-current="${i===si?'step':'false'}"><i>${i+1}</i>${esc(s.t)}</button>`).join('')}
+/* keep the current step in sight in its own bar, without moving the page */
+function showStep(){const b=$('#steps'),o=$('#steps .on');if(!o)return;const l=o.offsetLeft,e=l+o.offsetWidth;if(l<b.scrollLeft)b.scrollLeft=l-14;else if(e>b.scrollLeft+b.clientWidth)b.scrollLeft=e-b.clientWidth+14}
 function renderPanel(c){
  const st=c.st,n=les.steps.length,nx=les.steps[si+1],li=L.indexOf(les),nl=L[li+1];
  const kind=st.k==='practice'?'practice':st.k==='change'?'change':st.k==='idea'?'idea':'query';
@@ -232,25 +243,25 @@ function renderPanel(c){
   <div class="edbar"><button class="btn pri" data-act="run">Run</button>${st.k==='practice'?'<button class="btn blue" data-act="check">Check</button><span class="sp"></span><button class="btn" data-act="hint">Hint</button><button class="btn" data-act="expect">Expected</button><button class="btn" data-act="sol">Solution</button>':`<span class="sp"></span>${custom!==null?'<button class="btn" data-act="reset">Back to the lesson</button>':'<span style="font-size:12px;color:var(--mut);align-self:center">Edit and run your own version</span>'}`}</div>
   <div class="fb" id="fb"></div>${runsAs(code)}</div>`;
  $('#panel').innerHTML=top+(c.fig?'':ed);sync($('#ta'))}
-function sync(ta){if(!ta)return;ta.previousElementSibling.firstChild.innerHTML=hl(ta.value)+'\n';ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}
+function sync(ta){if(!ta)return;ta.previousElementSibling.firstChild.innerHTML=hl(ta.value)+'\n';if(!GROWS){ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}}
+const GROWS=typeof CSS!=='undefined'&&!!CSS.supports?.('field-sizing','content');/* the browser sizes the editor itself where it can */
 
 /* ---------- camera: the canvas is a world moved by one transform (x, y, scale) ---------- */
-let fitDone=false,userZoom=false,lastShot=['db','res','app'];const wide=()=>innerWidth>860,NW=1200;
-const CAM={x:0,y:0,s:1,raf:0,done:null};
+let fitDone=false,userZoom=false,lastShot=['db','res','app'];const wide=()=>innerWidth>860;
+const CAM={x:0,y:0,s:1,an:null,to:null,done:null},GRID={x:0,y:0};
 const clampN=(v,a,b)=>Math.min(b,Math.max(a,v));
-const bez=(x1,y1,x2,y2)=>t=>{let a=t;for(let i=0;i<8;i++){const x=3*x1*a*(1-a)**2+3*x2*a*a*(1-a)+a**3-t,d=3*x1*(1-a)**2+6*(x2-x1)*a*(1-a)+3*(1-x2)*a*a;if(Math.abs(x)<1e-5||!d)break;a=clampN(a-x/d,0,1)}return 3*y1*a*(1-a)**2+3*y2*a*a*(1-a)+a**3};
-const EZ=bez(.22,1,.36,1);
 const NODE={db:()=>$('#inner .left>.zone:first-child'),res:()=>$('#inner .left>.zone+.zone'),app:()=>$('#inner .appz')};
-function camApply(){const i=$('#inner'),cv=$('#cv');if(!i)return;
- if(!wide()){i.style.transform='';i.style.width='';cv.style.backgroundSize='';cv.style.backgroundPosition='';return}
- i.style.width=NW+'px';i.style.transform=`translate(${CAM.x}px,${CAM.y}px) scale(${CAM.s})`;
- cv.style.backgroundSize=`${22*CAM.s}px ${22*CAM.s}px`;cv.style.backgroundPosition=`${CAM.x}px ${CAM.y}px`;
- const l=$('#zl');if(l)l.textContent=Math.round(CAM.s*100)+'%';$('#zin').disabled=CAM.s>=1.995;$('#zout').disabled=CAM.s<=.205}
-function camStop(){cancelAnimationFrame(CAM.raf);CAM.raf=0;const d=CAM.done;CAM.done=null;d&&d(false)}
+const camCSS=c=>`translate(${c.x}px,${c.y}px) scale(${c.s})`;
+function camLabel(s){const l=$('#zl'),t=Math.round(s*100)+'%';if(l.textContent!==t)l.textContent=t;const a=s>=1.995,b=s<=.205;if($('#zin').disabled!==a)$('#zin').disabled=a;if($('#zout').disabled!==b)$('#zout').disabled=b}
+function camApply(){const i=$('#inner');if(!wide()){if(i.style.transform)i.style.transform='';return}i.style.transform=camCSS(CAM);camLabel(CAM.s)}
+/* stops a running move where it is at that moment */
+function camStop(){const an=CAM.an,d=CAM.done;CAM.an=CAM.done=null;if(an){const t=getComputedStyle($('#inner')).transform;if(t&&t!=='none'){const m=new DOMMatrixReadOnly(t);CAM.x=m.e;CAM.y=m.f;CAM.s=m.a}else Object.assign(CAM,CAM.to);an.onfinish=null;an.cancel();camApply()}d&&d(false)}
 const MOVE=280;/* ms per camera move */
-function camTo(t,ms=MOVE){camStop();return new Promise(res=>{const a={x:CAM.x,y:CAM.y,s:CAM.s},t0=performance.now();CAM.done=res;
- const f=now=>{const k=Math.min(1,(now-t0)/ms),e=EZ(k);CAM.x=a.x+(t.x-a.x)*e;CAM.y=a.y+(t.y-a.y)*e;CAM.s=a.s+(t.s-a.s)*e;camApply();
-  if(k<1)CAM.raf=requestAnimationFrame(f);else{CAM.raf=0;CAM.done=null;res(true)}};CAM.raf=requestAnimationFrame(f)})}
+function camTo(t,ms=MOVE){camStop();const i=$('#inner'),from=camCSS(CAM),to=camCSS(t);
+ if(RM()||from===to||!i.animate){Object.assign(CAM,t);camApply();return Promise.resolve(true)}
+ return new Promise(res=>{CAM.done=res;CAM.to=t;camLabel(t.s);i.style.transform=to;
+  const an=CAM.an=i.animate([{transform:from},{transform:to}],{duration:ms,easing:'cubic-bezier(.22,1,.36,1)'});
+  an.onfinish=()=>{if(CAM.an!==an)return;CAM.an=CAM.done=null;CAM.x=t.x;CAM.y=t.y;CAM.s=t.s;res(true)}})}
 // World-space box: offsets are untouched by the transform, so no visual measuring is needed.
 function wrect(el){const i=$('#inner');let x=0,y=0,e=el;while(e&&e!==i){x+=e.offsetLeft;y+=e.offsetTop;e=e.offsetParent}return{x,y,w:el.offsetWidth,h:el.offsetHeight}}
 function fitBounds(b,pad,lo=.55,hi=1.35){const cv=$('#cv'),vw=cv.clientWidth,vh=cv.clientHeight;
@@ -265,7 +276,7 @@ function focusNodes(keys,pad=48,o={}){if(!wide())return Promise.resolve(false);
  const t=fitBounds({x:x0,y:y0,w:x1-x0,h:y1-y0},pad,lastFocus.lo);
  if(o.instant){camStop();Object.assign(CAM,t);camApply();return Promise.resolve(true)}return camTo(t,o.ms||MOVE)}
 function camFit(){setFit(false);userZoom=false;fitDone=true;return focusNodes(['db','res','app'],32,{lo:.5})}
-function zoomAt(f,px,py){camStop();setFit(false);const ns=clampN(CAM.s*f,.2,2),wx=(px-CAM.x)/CAM.s,wy=(py-CAM.y)/CAM.s;CAM.s=ns;CAM.x=px-wx*ns;CAM.y=py-wy*ns;userZoom=true;camApply()}
+function zoomAt(f,px,py){camStop();setFit(false);const ns=clampN(CAM.s*f,.2,2),wx=(px-CAM.x)/CAM.s,wy=(py-CAM.y)/CAM.s;CAM.s=ns;CAM.x=px-wx*ns;CAM.y=py-wy*ns;userZoom=true;const cv=$('#cv');cv.classList.add('mv');clearTimeout(zoomAt.t);zoomAt.t=setTimeout(()=>cv.classList.remove('mv'),180);camApply()}
 // Dashed flow line from the query result into the page, with a row-count badge.
 function linkDraw(c){$('#inner .flow')?.remove();if(!wide())return;const r=NODE.res(),a=$('#inner .wwin');if(!r||!a||!c.appRes)return;
  const R=wrect(r),A=wrect(a),x0=R.x+R.w,y0=R.y+Math.min(R.h/2,160),x1=A.x,y1=A.y+Math.min(A.h/2,140);if(x1-x0<30)return;
@@ -277,7 +288,7 @@ function linkDraw(c){$('#inner .flow')?.remove();if(!wide())return;const r=NODE.
  cv.addEventListener('pointerdown',e=>{if(!wide()||e.button||e.target.closest('button,a,textarea,input,select,.res tbody tr'))return;dr={x:e.clientX,y:e.clientY,id:e.pointerId,m:false}});
  cv.addEventListener('pointermove',e=>{if(!dr)return;const dx=e.clientX-dr.x,dy=e.clientY-dr.y;
   if(!dr.m){if(Math.abs(dx)+Math.abs(dy)<4)return;dr.m=true;setFit(false);cv.setPointerCapture(dr.id);cv.classList.add('drag');stopTour()}
-  camStop();CAM.x+=dx;CAM.y+=dy;dr.x=e.clientX;dr.y=e.clientY;userZoom=true;camApply();e.preventDefault()});
+  camStop();CAM.x+=dx;CAM.y+=dy;GRID.x=(GRID.x+dx)%22;GRID.y=(GRID.y+dy)%22;$('#grid').style.transform=`translate(${GRID.x}px,${GRID.y}px)`;dr.x=e.clientX;dr.y=e.clientY;userZoom=true;camApply();e.preventDefault()});
  const end=e=>{const d=dr;dr=null;cv.classList.remove('drag');
   // a click (no drag) on a block frames that block
   if(d&&!d.m&&e.type==='pointerup'){const z=e.target.closest('#inner .zone');if(z){stopTour();setFit(false);userZoom=true;focusNodes([z.classList.contains('appz')?'app':z.previousElementSibling?'res':'db'],40)}}};
@@ -287,8 +298,12 @@ function linkDraw(c){$('#inner .flow')?.remove();if(!wide())return;const r=NODE.
   const dy=Math.max(-80,Math.min(80,e.deltaMode===1?e.deltaY*16:e.deltaY));acc*=Math.exp(-dy*(e.ctrlKey?.01:.0022));
   if(!raf)raf=requestAnimationFrame(()=>{raf=0;const f=acc;acc=1;zoomAt(f,at[0],at[1])})},{passive:false});
  cv.addEventListener('dblclick',e=>{if(!wide()||e.target.closest('#inner .zone,button,a,textarea'))return;fitAll()});
- let lw=0,lh=0;const ro=new ResizeObserver(()=>{if(!les||view!=='learn')return;const w=cv.clientWidth,h=cv.clientHeight;if(w===lw&&h===lh)return;lw=w;lh=h;
-  camApply();if(wide()&&fitDone)focusNodes(lastFocus.keys,lastFocus.pad,{instant:true,lo:lastFocus.lo})});ro.observe(cv)}
+ let lw=0,lh=0;const ro=new ResizeObserver(()=>{if(!les||view!=='learn')return;const w=cv.clientWidth,h=cv.clientHeight;if(!w||w===lw&&h===lh)return;const first=!lw;lw=w;lh=h;
+  /* the canvas has just appeared: its film has already started with this size */
+  if(first)return;camApply();if(!wide()){if(cv.classList.contains('touring'))stopTour();return}if(!fitDone)return;
+  /* a resize in the middle of the film: go straight to its last picture, with everything drawn */
+  if(cv.classList.contains('touring')){stopTour();focusNodes(lastShot,lastShot.length>1?40:56,{instant:true})}
+  else focusNodes(lastFocus.keys,lastFocus.pad,{instant:true,lo:lastFocus.lo})});ro.observe(cv)}
 $('#zin').onclick=()=>{stopTour();const cv=$('#cv');zoomAt(1.2,cv.clientWidth/2,cv.clientHeight/2)};
 $('#zout').onclick=()=>{stopTour();const cv=$('#cv');zoomAt(1/1.2,cv.clientWidth/2,cv.clientHeight/2)};
 /* Fit is a switch: on shows the whole step, however small that has to be; off goes back to the step's normal view */
@@ -412,12 +427,15 @@ function renderOut(){const r=PR,o=$('#pout'),tb=$('#ptabs');if(!o)return;if(!r){
  o.innerHTML=PTAB==='msg'?er+(msgList(r).length?msgHTML(msgList(r)):''):PTAB==='log'?`<div class="tw logw">${logHTML(r.trace)}</div>`:PTAB==='plan'?planHTML(r.plan)+'<p class="meta">Estimated by the practice engine, using SQL Server’s names. A real server may choose differently, for example a scan on tables this small.</p>'
   :er+(r.sets.length?r.sets.slice(0,30).map((s,i)=>`<p class="meta">${r.sets.length>1?`Result ${i+1} · `:''}${s.values.length} row${s.values.length===1?'':'s'}</p>${setHTML(s)}`).join(''):r.err?'':`<div class="rok">${r.changes?`OK · ${r.changes} row${r.changes===1?'':'s'} affected by the last statement`:'Commands completed successfully.'}</div>`)}
 /* ---------- cheat sheet ---------- */
-function cheat(){let k=0;return`<div class="wrap vw"><h1>Visual cheat sheet</h1><p class="lede">${TOPICS.length} topics as pictures: what goes in, what the statement does, what comes out. The examples use the help desk tables, so you can paste them into the playground.</p>
- <input class="flt" id="vq" type="search" placeholder="Filter: join, trigger, temp table…" aria-label="Filter topics">
- ${VG.map(([g,ids])=>`<section class="vg"><h2 class="hh">${esc(g)}</h2><nav class="toc" aria-label="${esc(g)}">${ids.map(id=>{const t=TOPICS.find(x=>x.id===id);return`<a href="#cheatsheet/${id}">${esc(t.t)}</a>`}).join('')}</nav>
+/* the first groups are drawn at once, the others right after, below the edge of the screen */
+let SHEET=[];
+function sheetRest(all){const e=$('#vnone');if(!e){SHEET=[];return}while(SHEET.length){e.insertAdjacentHTML('beforebegin',SHEET.shift());if(all!==true)break}if(SHEET.length)requestAnimationFrame(()=>setTimeout(sheetRest,0))}
+function cheat(all){let k=0;SHEET=VG.map(([g,ids])=>`<section class="vg"><h2 class="hh">${esc(g)}</h2><nav class="toc" aria-label="${esc(g)}">${ids.map(id=>{const t=TOPICS.find(x=>x.id===id);return`<a href="#cheatsheet/${id}">${esc(t.t)}</a>`}).join('')}</nav>
  <div class="vt">${ids.map(id=>{const t=TOPICS.find(x=>x.id===id);k++;const d=t.qs.filter(q=>pdone[q.id]).length,ls=L.find(l=>l.id===t.les);return`<section class="vc" id="t-${t.id}" data-s="${esc((t.t+' '+t.w+' '+t.c).toLowerCase())}"><header><span class="num">${String(k).padStart(2,'0')}</span><h2>${esc(t.t)}</h2></header><p class="w">${t.w}</p><div class="pic">${t.pic()}</div>
  <div class="code"><div class="cap">Syntax<button class="btn" data-act="copy" data-t="${esc(t.c)}">Copy</button></div><pre><code>${hl(t.c)}</code></pre></div><p class="tipx"><b>Remember</b> ${esc(t.tip)}</p>
- <div class="vcf">${t.qs.length?`<span class="pd">${t.qs.map(q=>`<i class="${q.lv}${pdone[q.id]?' on':''}" title="${LVN[q.lv]}"></i>`).join('')} ${d}/${t.qs.length} solved</span>`:'<span class="pd"></span>'}${ls?`<a class="btn" href="${hashFor(ls,0)}">Lesson</a>`:''}${t.qs.length?`<a class="btn navy" href="#practice/${(t.qs.find(q=>!pdone[q.id])||t.qs[0]).id}">Practice <span aria-hidden="true">→</span></a>`:''}</div></section>`}).join('')}</div></section>`).join('')}<p class="empty" id="vnone" hidden>No topic matches.</p></div>`}
+ <div class="vcf">${t.qs.length?`<span class="pd">${t.qs.map(q=>`<i class="${q.lv}${pdone[q.id]?' on':''}" title="${LVN[q.lv]}"></i>`).join('')} ${d}/${t.qs.length} solved</span>`:'<span class="pd"></span>'}${ls?`<a class="btn" href="${hashFor(ls,0)}">Lesson</a>`:''}${t.qs.length?`<a class="btn navy" href="#practice/${(t.qs.find(q=>!pdone[q.id])||t.qs[0]).id}">Practice <span aria-hidden="true">→</span></a>`:''}</div></section>`}).join('')}</div></section>`);const now=SHEET.splice(0,all?99:2).join('');return`<div class="wrap vw"><h1>Visual cheat sheet</h1><p class="lede">${TOPICS.length} topics as pictures: what goes in, what the statement does, what comes out. The examples use the help desk tables, so you can paste them into the playground.</p>
+ <input class="flt" id="vq" type="search" placeholder="Filter: join, trigger, temp table…" aria-label="Filter topics">
+ ${now}<p class="empty" id="vnone" hidden>No topic matches.</p></div>`}
 const lvb=l=>`<span class="lvb ${l}">${LVN[l]}</span>`;
 function practice(q){const top=!!q.top,set=top?TOPQ:PALL,t=top?null:TOPICS.find(x=>x.qs.includes(q)),n=set.filter(x=>pdone[x.id]).length,gi=set.indexOf(q),pv=set[gi-1],nx=set[gi+1];
  const rail=top?`<nav class="ptl tg50" aria-label="Top 50 questions">${['e','m','h'].map(l=>{const g=TOPQ.filter(x=>x.lv===l);return`<div class="pt"><b>${LVN[l]} <small>${g.filter(x=>pdone[x.id]).length}/${g.length}</small></b><span>${g.map(y=>`<a href="#practice/${y.id}" class="qd ${l}${pdone[y.id]?' ok':''}${y===q?' cur':''}" aria-label="Question ${y.n}${pdone[y.id]?', solved':''}">${y.n}</a>`).join('')}</span></div>`}).join('')}</nav>`
@@ -455,20 +473,21 @@ function noEngine(a){if(SQL)return false;PEND=ENG==='load'?{a,h:location.hash}:n
 const emptySQL=()=>{if($('#ta').value.trim())return false;toast('Write a query first');$('#ta').focus();return true};
 
 /* ---------- router ---------- */
+let shownOnce=false;
 function go(){
  const loc=locate();view=loc.view;if(!autoNav)stopPlay();autoNav=false;if(view!=='learn')setFull(false);
  document.body.classList.remove('open');setMenu&&setMenu();
  document.querySelectorAll('[data-n]').forEach(a=>a.classList.toggle('on',a.dataset.n===view));
  {const x=les||L.find(l=>l.id===store.get('at',''))||L[0];$('[data-n=learn]').setAttribute('href',hashFor(x,les?si:0))}
  const g=$('#appg');g.querySelector('.page')?.remove();
- if(view!=='learn'){$('#stage').hidden=true;$('#panel').hidden=true;$('#panel').innerHTML='';$('#inner').innerHTML='';fitDone=false;const p=document.createElement('main');p.className='page'+(view==='playground'?' fixed':'');pq=view==='practice'?loc.q:null;pday=loc.day||null;p.innerHTML=view==='home'?home():view==='playground'?playground():pday?today(pq,pday):view==='practice'?practice(pq):cheat();g.appendChild(p);sync($('#ta'));$('#side').innerHTML=sideHTML();if(view==='playground'){const ex=/^(\d+)-(\d+)$/.exec(loc.a||'');if(ex&&EX[+ex[1]]?.[1][+ex[2]]){$('#ta').value=EX[+ex[1]][1][+ex[2]][1];sync($('#ta'))}renderOut();if(SQL&&!PR&&/^\s*(select|with)\b/i.test($('#ta').value)&&!/\binto\b/i.test($('#ta').value))prun(true)}
+ if(view!=='learn'){$('#stage').hidden=true;$('#panel').hidden=true;$('#panel').innerHTML='';$('#inner').innerHTML='';fitDone=false;const p=document.createElement('main');p.className='page'+(view==='playground'?' fixed':'')+(shownOnce?' in':'');shownOnce=true;pq=view==='practice'?loc.q:null;pday=loc.day||null;p.innerHTML=view==='home'?home():view==='playground'?playground():pday?today(pq,pday):view==='practice'?practice(pq):cheat(!!loc.a);g.appendChild(p);if(view==='cheatsheet')requestAnimationFrame(()=>setTimeout(sheetRest,0));sync($('#ta'));drawSide();if(view==='playground'){const ex=/^(\d+)-(\d+)$/.exec(loc.a||'');if(ex&&EX[+ex[1]]?.[1][+ex[2]]){$('#ta').value=EX[+ex[1]][1][+ex[2]][1];sync($('#ta'))}renderOut();if(SQL&&!PR&&/^\s*(select|with)\b/i.test($('#ta').value)&&!/\binto\b/i.test($('#ta').value))prun(true)}
   if(view==='cheatsheet'){const el=loc.a&&document.getElementById('t-'+loc.a);if(el)el.scrollIntoView({block:'start'})}else{p.scrollTop=0;const on=p.querySelector('.pt.on');if(on&&!wide()){const r=on.parentElement;r.scrollLeft=on.offsetLeft-r.offsetLeft-12}}
   document.title=pday?'Question of the day · SQL Field Guide':({home:'Learn SQL Server visually, free',playground:'SQL playground',practice:'SQL practice questions',cheatsheet:'Visual T-SQL cheat sheet'})[view]+' · SQL Field Guide';return}
- $('#stage').hidden=false;$('#panel').hidden=false;
+ $('#stage').hidden=false;$('#panel').hidden=false;shownOnce=true;
  const changed=les!==loc.l;les=loc.l;si=loc.s;custom=null;if(changed)fitDone=false;store.set('at',les.id);
  pday=null;document.title=les.t+' · SQL Field Guide';
- $('#side').innerHTML=sideHTML();$('#side .on')?.scrollIntoView({block:'nearest'});
- if(!SQL){$('#inner').innerHTML=ENG==='fail'?engHTML():'<p class="empty">Loading the SQL engine…</p>';$('#panel').innerHTML='';renderSteps();return}
+ if(drawSide()&&!drawer())$('#side .on')?.scrollIntoView({block:'nearest'});
+ if(!SQL){$('#inner').innerHTML=ENG==='fail'?engHTML():'<p class="empty">Loading the SQL engine…</p>';$('#panel').innerHTML='';renderSteps();showStep();return}
  renderStage();if(!wide()&&(changed||playing))scrollTo(0,0);if(playing){if(les.steps[si].k==='practice'){stopPlay();toast('That was the lesson. Now it’s your turn')}else schedule()}}
 function setStep(i){if(i<0){const p=L[L.indexOf(les)-1];if(p)location.hash=hashFor(p,p.steps.length-1);return}
  if(i>=les.steps.length){const n=L[L.indexOf(les)+1];if(n)location.hash=hashFor(n,0);else stopPlay();return}
@@ -518,7 +537,7 @@ document.addEventListener('click',e=>{
  else if(a==='run')runCustom();
  else if(a==='reset'){custom=null;renderStage()}
  else if(a==='check'){if(emptySQL()||noEngine('check'))return;runCustom(true);const r=HALT?{ok:0,m:errHTML(HALT,'')}:check(les,$('#ta').value);const f=$('#fb');
-  if(r.ok){const first=!done[les.id];keep('done',done,les.id,1);$('#side').innerHTML=sideHTML();const n=L[L.indexOf(les)+1];
+  if(r.ok){const first=!done[les.id];keep('done',done,les.id,1);drawSide();const n=L[L.indexOf(les)+1];
    f.innerHTML=`<div class="ok"><b>Correct!</b> ${n?`<a href="${hashFor(n,0)}">Next lesson: ${esc(n.t)} →</a>`:'You finished the whole course.'}</div>`;toast(first?'Lesson complete':'Correct')}
   else f.innerHTML=`<div class="no"><b>Not yet.</b> ${r.m}</div>`;
   f.scrollIntoView({block:wide()?'nearest':'center'});f.classList.remove('ranfx');void f.offsetWidth;f.classList.add('ranfx')}
@@ -551,7 +570,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]')?.dataset.act;const el=/^(prhint|prexp|prsol)$/.test(a)?$('#pfb'):/^(hint|expect|sol)$/.test(a)?$('#fb'):null;if(!el||!el.firstChild)return;el.classList.remove('ranfx');void el.offsetWidth;el.classList.add('ranfx');
  const r=el.getBoundingClientRect(),low=innerHeight-($('#steps')?.offsetHeight&&!wide()?$('#steps').offsetHeight:0);if(r.bottom>low||r.top<56)el.scrollIntoView({block:r.height>low*.6?'start':'nearest',behavior:'auto'})});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='exs'&&t.value){const[i,j]=t.value.split('-');setTa(EX[i][1][j][1]);t.value=''}else if(t.id==='hist'&&t.value){setTa(store.get('hist',[])[+t.value]);t.value=''}});
-document.addEventListener('input',e=>{if(e.target.id!=='vq')return;const q=e.target.value.toLowerCase().trim();let n=0;document.querySelectorAll('.vg').forEach(g=>{let k=0;g.querySelectorAll('.vc').forEach(c=>{const on=!q||c.dataset.s.includes(q);c.hidden=!on;if(on)k++});g.hidden=!k;g.querySelector('.toc').hidden=!!q;n+=k});$('#vnone').hidden=!!n});
+document.addEventListener('input',e=>{if(e.target.id!=='vq')return;sheetRest(true);const q=e.target.value.toLowerCase().trim();let n=0;document.querySelectorAll('.vg').forEach(g=>{let k=0;g.querySelectorAll('.vc').forEach(c=>{const on=!q||c.dataset.s.includes(q);c.hidden=!on;if(on)k++});g.hidden=!k;g.querySelector('.toc').hidden=!!q;n+=k});$('#vnone').hidden=!!n});
 const drawer=()=>innerWidth<1600;
 function setMenu(){const b=document.body,o=drawer()?b.classList.contains('open'):!b.classList.contains('noside');$('#menu').setAttribute('aria-expanded',o)}
 $('#menu').onclick=()=>{const b=document.body;if(drawer()){b.classList.toggle('open');if(b.classList.contains('open'))setTimeout(()=>$('#side .on')?.scrollIntoView({block:'center'}),60)}else{b.classList.toggle('noside');store.set('noside',b.classList.contains('noside')?1:0)}setMenu()};
@@ -567,18 +586,18 @@ playIcon();go();
 /* ---------- engine ---------- */
 /* SQLite as WebAssembly: a public server first, then our own copy for networks that block it. Browsers without WebAssembly
    get the slower plain JavaScript version of the same engine. A server that stays silent gets 6 seconds. */
-const NPM='https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/',WASM=[NPM+'sql-wasm-inline.js','/vendor/sql-wasm-1.17.0.js','https://unpkg.com/sql.js@1.17.0/dist/sql-wasm-inline.js'],PLAINJS=['/vendor/sql-asm-1.17.0.js',NPM+'sql-asm.js'];
+const NPM='https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/',SRI={wasm:'/*SRI*/',asm:'sha256-MkzvGEsd4AAZS8yO8xsNjR4S8UxsB6Ri2yH46uGEDnk='},WASM=['/*ENGINE*/','/vendor/sql-wasm-1.17.0.js','https://unpkg.com/sql.js@1.17.0/dist/sql-wasm-inline.js'],PLAINJS=['/vendor/sql-asm-1.17.0.js',NPM+'sql-asm.js'];
 /* some pages forbid WebAssembly: try the smallest possible module before downloading the engine for it */
 const canWasm=()=>{try{return!!new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0]))}catch(e){return false}};
 let started=false,LIST=canWasm()?WASM:PLAINJS;
 const engFail=()=>{started=false;if(LIST===WASM){LIST=PLAINJS;try{delete window.initSqlJs}catch(e){}window.initSqlJs=undefined;loadEngine(0)}else{ENG='fail';PEND=null;go()}};
 function engineReady(){if(started)return;started=true;initSqlJs({useOldExtensionFunctions:false}).then(S=>{SQL=S;ENG='ok';PDB=fresh();const p=PEND;PEND=null;
-  const t=$('#ta'),v=t&&t.value;go();/* keep what was typed while waiting */
-  if(v&&$('#ta')&&view!=='learn'){$('#ta').value=v;sync($('#ta'))}
+  if(view==='learn'||view==='playground'){const t=$('#ta'),v=t&&t.value;go();/* keep what was typed while waiting */
+   if(v&&$('#ta')&&view!=='learn'){$('#ta').value=v;sync($('#ta'))}}
   if(p&&p.h===location.hash)document.querySelector(`[data-act=${p.a}]`)?.click()}).catch(e=>{if(SQL)throw e;engFail()})}
 function loadEngine(k){const L0=LIST;if(started||k>=L0.length)return;
  const sc=document.createElement('script');let moved=false;const next=()=>{if(moved||LIST!==L0)return;moved=true;if(k+1<L0.length)loadEngine(k+1)};
- const slow=setTimeout(next,6000);sc.src=L0[k];
+ const slow=setTimeout(next,6000);if(/^https/.test(L0[k])){sc.crossOrigin='anonymous';sc.integrity=SRI[L0===WASM?'wasm':'asm']}sc.src=L0[k];
  sc.onerror=()=>{clearTimeout(slow);sc.remove();const last=k+1>=L0.length;next();if(last&&!started)setTimeout(()=>{if(!started&&LIST===L0)engFail()},0)};
  sc.onload=()=>{clearTimeout(slow);if(LIST!==L0)return;if(typeof initSqlJs==='function')engineReady();else sc.onerror()};
  document.body.appendChild(sc)}
@@ -586,5 +605,5 @@ loadEngine(0);
 const retry=()=>{ENG='load';PEND=null;LIST=canWasm()?WASM:PLAINJS;go();loadEngine(0)};
 addEventListener('online',()=>{if(ENG==='fail')retry()});
 /* progress made in another tab shows up here too */
-addEventListener('storage',e=>{const m={'sqlfg3-done':['done',done],'sqlfg3-pdone':['pdone',pdone],'sqlfg3-days':['days',days]}[e.key];if(!m)return;keep(m[0],m[1]);$('#side').innerHTML=sideHTML();if(view==='home')go()});
+addEventListener('storage',e=>{const m={'sqlfg3-done':['done',done],'sqlfg3-pdone':['pdone',pdone],'sqlfg3-days':['days',days]}[e.key];if(!m)return;keep(m[0],m[1]);drawSide();if(view==='home')go()});
 }
