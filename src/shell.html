@@ -247,6 +247,9 @@ body.fs .top,body.fs .side,body.fs .scrim{display:none!important}body.fs .appg{h
 /* pages */
 .page.in{animation:pagein .16s ease-out}@keyframes pagein{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+/* cards out of sight are not laid out or drawn until they come near the screen; a link to one topic needs the real heights (.all) */
+.page:not(.all) .vc{content-visibility:auto;contain-intrinsic-size:auto 760px}
+@media(max-width:860px){.page .vc{scroll-margin-top:70px}}/* below the header, which stays on top on phones */
 .page{grid-column:2/4;overflow-y:auto;background:var(--bg)}
 .wrap{max-width:1100px;margin:0 auto;padding:32px max(16px,3vw) 64px}
 .lede{font-size:17px;color:var(--mut);max-width:44em}

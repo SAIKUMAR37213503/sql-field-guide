@@ -217,7 +217,7 @@ function appCard(c){ERR=!!(c.r&&c.r.err);
  return `<div class="zone appz"><div class="wtag">${tag}</div><h6>APP</h6><div class="wwin"><div class="wbar"><i></i><i></i><i></i><span>${esc(a.u)}</span></div><div class="wpg"><h4>${esc(a.h)}</h4><div class="sub">${sub}</div>${appBody(a.k,c.appRes,ph,c.st)}</div></div></div>`}
 const inner0=()=>$('#inner');
 function renderStage(){
- const c=custom===null?stepData(les,si):compute();const q=c.q;TS=c.ts;HALT=c.halt;lookAhead();
+ const c=custom===null?stepData(les,si):compute();const q=c.q;TS=c.ts;HALT=c.halt;lookAhead();reach();
  RES=null;TR=[];
  if(c.fig){inner0().innerHTML=`<div class="left full"><div class="zone figz"><h6>THE IDEA</h6><div class="figb">${c.fig}</div></div></div>`;$('#cv').classList.toggle('anim',anim);anim=true;renderSteps();renderPanel(c);camApply();showStep();tour(c);return}
  const pill=q&&c.ph!=='idle'?`<div class="qpill${custom?' you':''}"><b>${custom?'✎':'←'}</b><span>${esc(q.replace(/\s+/g,' ').trim())}</span></div>`:'';
@@ -420,7 +420,7 @@ function playground(){const h=store.get('hist',[]);return`<div class="wrap ide">
  <div class="idm"><div class="ptool"><label>Load an example <select id="exs"><option value="">Choose…</option>${EX.map(([g,l],i)=>`<optgroup label="${esc(g)}">${l.map(([t],j)=>`<option value="${i}-${j}">${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></label><label>Recent <select id="hist"${h.length?'':' disabled'}><option value="">${h.length?'Choose…':'Nothing yet'}</option>${h.map((q,i)=>`<option value="${i}">${esc(q.replace(/\s+/g,' ').slice(0,70))}</option>`).join('')}</select></label><span class="sp"></span><button class="btn" data-act="preset">Reset database</button></div>
  <div class="sqlp big"><div class="shd"><span>SQL Server <small>T-SQL</small></span><span class="tipk"><kbd>Ctrl</kbd> <kbd>Enter</kbd> runs · select some lines to run only those</span></div><div class="edbox"><pre aria-hidden="true"><code></code></pre><textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SQL editor">${esc(store.get('play',SAMPLES[2]))}</textarea></div></div>
  <div class="runbar"><button class="btn pri" data-act="prun" id="runb">Run</button><div class="tabs2" role="tablist" id="ptabs"></div></div><div class="res2" id="pout"></div></div></div></div>`}
-function renderOut(){const r=PR,o=$('#pout'),tb=$('#ptabs');if(!o)return;if(!r){tb.innerHTML='';o.innerHTML=SQL||ENG==='load'?'<div class="empty">Press Run to see the result here.</div>':engHTML();return}
+function renderOut(){const r=PR,o=$('#pout'),tb=$('#ptabs');if(!o)return;reach();if(!r){tb.innerHTML='';o.innerHTML=SQL||ENG==='load'?'<div class="empty">Press Run to see the result here.</div>':engHTML();return}
  const ms=(r.msgs||[]).filter(m=>m.t!=='r'),tabs=[['res','Results',r.sets.length||''],['msg','Messages',ms.length||''],['log','Run log',r.trace?r.trace.length:0],['plan','Plan',r.plan&&r.plan.length?r.plan.length:0]].filter(t=>t[2]!==0);if(!tabs.some(t=>t[0]===PTAB))PTAB='res';
  tb.innerHTML=tabs.map(([k,t,n])=>`<button role="tab" aria-selected="${k===PTAB}" data-act="ptab" data-k="${k}">${t}${n?` <small>${n}</small>`:''}</button>`).join('')+`<span class="sp"></span><span class="meta">${r.part?'ran the selected text · ':''}${r.auto?'ran when the page opened':`<b>Run ${r.n}</b> at ${r.at}`} · ${r.err?'stopped with an error':'finished'} in ${r.ms<1?'<1':Math.round(r.ms)} ms</span>`;
  const er=r.err?`<div class="rerr">${errHTML(r.err,r.q)}</div>`:'';
@@ -429,7 +429,11 @@ function renderOut(){const r=PR,o=$('#pout'),tb=$('#ptabs');if(!o)return;if(!r){
 /* ---------- cheat sheet ---------- */
 /* the first groups are drawn at once, the others right after, below the edge of the screen */
 let SHEET=[];
-function sheetRest(all){const e=$('#vnone');if(!e){SHEET=[];return}while(SHEET.length){e.insertAdjacentHTML('beforebegin',SHEET.shift());if(all!==true)break}if(SHEET.length)requestAnimationFrame(()=>setTimeout(sheetRest,0))}
+function sheetRest(all){const e=$('#vnone');if(!e){SHEET=[];return}while(SHEET.length){e.insertAdjacentHTML('beforebegin',SHEET.shift());if(all!==true)break}if(SHEET.length)requestAnimationFrame(()=>setTimeout(sheetRest,0));else setTimeout(quiet,300,sheetWarm)}
+/* then one card at a time is laid out while nothing else happens, so that scrolling finds them ready */
+function sheetWarm(){const c=$('.page:not(.all) .vc:not([style])');if(!c)return;c.style.contentVisibility='visible';quiet(sheetWarm)}
+/* only when the browser really has nothing to do, so never in the middle of scrolling */
+function quiet(f){if(window.requestIdleCallback)requestIdleCallback(f)}
 function cheat(all){let k=0;SHEET=VG.map(([g,ids])=>`<section class="vg"><h2 class="hh">${esc(g)}</h2><nav class="toc" aria-label="${esc(g)}">${ids.map(id=>{const t=TOPICS.find(x=>x.id===id);return`<a href="#cheatsheet/${id}">${esc(t.t)}</a>`}).join('')}</nav>
  <div class="vt">${ids.map(id=>{const t=TOPICS.find(x=>x.id===id);k++;const d=t.qs.filter(q=>pdone[q.id]).length,ls=L.find(l=>l.id===t.les);return`<section class="vc" id="t-${t.id}" data-s="${esc((t.t+' '+t.w+' '+t.c).toLowerCase())}"><header><span class="num">${String(k).padStart(2,'0')}</span><h2>${esc(t.t)}</h2></header><p class="w">${t.w}</p><div class="pic">${t.pic()}</div>
  <div class="code"><div class="cap">Syntax<button class="btn" data-act="copy" data-t="${esc(t.c)}">Copy</button></div><pre><code>${hl(t.c)}</code></pre></div><p class="tipx"><b>Remember</b> ${esc(t.tip)}</p>
@@ -473,14 +477,18 @@ function noEngine(a){if(SQL)return false;PEND=ENG==='load'?{a,h:location.hash}:n
 const emptySQL=()=>{if($('#ta').value.trim())return false;toast('Write a query first');$('#ta').focus();return true};
 
 /* ---------- router ---------- */
+/* on narrow screens wide tables and code scroll sideways: let the keyboard reach the ones that do */
+let reachT=0;
+function reach(){clearTimeout(reachT);if(!wide())reachT=setTimeout(()=>idle(()=>{const w=[...document.querySelectorAll('.page pre,.page .cmp,.tw')].filter(e=>e.scrollWidth>e.clientWidth+1);w.forEach(e=>e.tabIndex=0)}),900)}
 let shownOnce=false;
 function go(){
+ reach();
  const loc=locate();view=loc.view;if(!autoNav)stopPlay();autoNav=false;if(view!=='learn')setFull(false);
  document.body.classList.remove('open');setMenu&&setMenu();
  document.querySelectorAll('[data-n]').forEach(a=>a.classList.toggle('on',a.dataset.n===view));
  {const x=les||L.find(l=>l.id===store.get('at',''))||L[0];$('[data-n=learn]').setAttribute('href',hashFor(x,les?si:0))}
  const g=$('#appg');g.querySelector('.page')?.remove();
- if(view!=='learn'){$('#stage').hidden=true;$('#panel').hidden=true;$('#panel').innerHTML='';$('#inner').innerHTML='';fitDone=false;const p=document.createElement('main');p.className='page'+(view==='playground'?' fixed':'')+(shownOnce?' in':'');shownOnce=true;pq=view==='practice'?loc.q:null;pday=loc.day||null;p.innerHTML=view==='home'?home():view==='playground'?playground():pday?today(pq,pday):view==='practice'?practice(pq):cheat(!!loc.a);g.appendChild(p);if(view==='cheatsheet')requestAnimationFrame(()=>setTimeout(sheetRest,0));sync($('#ta'));drawSide();if(view==='playground'){const ex=/^(\d+)-(\d+)$/.exec(loc.a||'');if(ex&&EX[+ex[1]]?.[1][+ex[2]]){$('#ta').value=EX[+ex[1]][1][+ex[2]][1];sync($('#ta'))}renderOut();if(SQL&&!PR&&/^\s*(select|with)\b/i.test($('#ta').value)&&!/\binto\b/i.test($('#ta').value))prun(true)}
+ if(view!=='learn'){$('#stage').hidden=true;$('#panel').hidden=true;$('#panel').innerHTML='';$('#inner').innerHTML='';fitDone=false;const p=document.createElement('main');p.className='page'+(view==='playground'?' fixed':'')+(view==='cheatsheet'&&loc.a?' all':'')+(shownOnce?' in':'');shownOnce=true;pq=view==='practice'?loc.q:null;pday=loc.day||null;p.innerHTML=view==='home'?home():view==='playground'?playground():pday?today(pq,pday):view==='practice'?practice(pq):cheat(!!loc.a);g.appendChild(p);if(view==='cheatsheet')requestAnimationFrame(()=>setTimeout(sheetRest,0));sync($('#ta'));drawSide();if(view==='playground'){const ex=/^(\d+)-(\d+)$/.exec(loc.a||'');if(ex&&EX[+ex[1]]?.[1][+ex[2]]){$('#ta').value=EX[+ex[1]][1][+ex[2]][1];sync($('#ta'))}renderOut();if(SQL&&!PR&&/^\s*(select|with)\b/i.test($('#ta').value)&&!/\binto\b/i.test($('#ta').value))prun(true)}
   if(view==='cheatsheet'){const el=loc.a&&document.getElementById('t-'+loc.a);if(el)el.scrollIntoView({block:'start'})}else{p.scrollTop=0;const on=p.querySelector('.pt.on');if(on&&!wide()){const r=on.parentElement;r.scrollLeft=on.offsetLeft-r.offsetLeft-12}}
   document.title=pday?'Question of the day · SQL Field Guide':({home:'Learn SQL Server visually, free',playground:'SQL playground',practice:'SQL practice questions',cheatsheet:'Visual T-SQL cheat sheet'})[view]+' · SQL Field Guide';return}
  $('#stage').hidden=false;$('#panel').hidden=false;shownOnce=true;
