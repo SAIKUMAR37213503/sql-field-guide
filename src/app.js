@@ -235,7 +235,7 @@ function renderPanel(c){
 function sync(ta){if(!ta)return;ta.previousElementSibling.firstChild.innerHTML=hl(ta.value)+'\n';ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'}
 
 /* ---------- camera: the canvas is a world moved by one transform (x, y, scale) ---------- */
-let fitDone=false,userZoom=false,lastShot=['db','res','app'];const wide=()=>innerWidth>1020,NW=1200;
+let fitDone=false,userZoom=false,lastShot=['db','res','app'];const wide=()=>innerWidth>860,NW=1200;
 const CAM={x:0,y:0,s:1,raf:0,done:null};
 const clampN=(v,a,b)=>Math.min(b,Math.max(a,v));
 const bez=(x1,y1,x2,y2)=>t=>{let a=t;for(let i=0;i<8;i++){const x=3*x1*a*(1-a)**2+3*x2*a*a*(1-a)+a**3-t,d=3*x1*(1-a)**2+6*(x2-x1)*a*(1-a)+3*(1-x2)*a*a;if(Math.abs(x)<1e-5||!d)break;a=clampN(a-x/d,0,1)}return 3*y1*a*(1-a)**2+3*y2*a*a*(1-a)+a**3};
@@ -254,7 +254,8 @@ function camTo(t,ms=MOVE){camStop();return new Promise(res=>{const a={x:CAM.x,y:
 // World-space box: offsets are untouched by the transform, so no visual measuring is needed.
 function wrect(el){const i=$('#inner');let x=0,y=0,e=el;while(e&&e!==i){x+=e.offsetLeft;y+=e.offsetTop;e=e.offsetParent}return{x,y,w:el.offsetWidth,h:el.offsetHeight}}
 function fitBounds(b,pad,lo=.55,hi=1.35){const cv=$('#cv'),vw=cv.clientWidth,vh=cv.clientHeight;
- const s=clampN(Math.min((vw-pad*2)/b.w,(vh-pad*2)/b.h),lo,hi);
+ /* tall steps may run off the bottom, but never off the sides */
+ const s=clampN(Math.min((vw-pad*2)/b.w,(vh-pad*2)/b.h),Math.min(lo,(vw-20)/b.w),hi);
  return{s,x:(vw-b.w*s)/2-b.x*s,y:b.h*s>vh-pad*2?pad-b.y*s:(vh-b.h*s)/2-b.y*s}}
 let lastFocus={keys:['db','res','app'],pad:32,lo:.5};
 function focusNodes(keys,pad=48,o={}){if(!wide())return Promise.resolve(false);
@@ -567,7 +568,9 @@ playIcon();go();
 /* SQLite as WebAssembly: a public server first, then our own copy for networks that block it. Browsers without WebAssembly
    get the slower plain JavaScript version of the same engine. A server that stays silent gets 6 seconds. */
 const NPM='https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/',WASM=[NPM+'sql-wasm-inline.js','/vendor/sql-wasm-1.17.0.js','https://unpkg.com/sql.js@1.17.0/dist/sql-wasm-inline.js'],PLAINJS=['/vendor/sql-asm-1.17.0.js',NPM+'sql-asm.js'];
-let started=false,LIST=typeof WebAssembly==='object'?WASM:PLAINJS;
+/* some pages forbid WebAssembly: try the smallest possible module before downloading the engine for it */
+const canWasm=()=>{try{return!!new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0]))}catch(e){return false}};
+let started=false,LIST=canWasm()?WASM:PLAINJS;
 const engFail=()=>{started=false;if(LIST===WASM){LIST=PLAINJS;try{delete window.initSqlJs}catch(e){}window.initSqlJs=undefined;loadEngine(0)}else{ENG='fail';PEND=null;go()}};
 function engineReady(){if(started)return;started=true;initSqlJs({useOldExtensionFunctions:false}).then(S=>{SQL=S;ENG='ok';PDB=fresh();const p=PEND;PEND=null;
   const t=$('#ta'),v=t&&t.value;go();/* keep what was typed while waiting */
@@ -580,7 +583,7 @@ function loadEngine(k){const L0=LIST;if(started||k>=L0.length)return;
  sc.onload=()=>{clearTimeout(slow);if(LIST!==L0)return;if(typeof initSqlJs==='function')engineReady();else sc.onerror()};
  document.body.appendChild(sc)}
 loadEngine(0);
-const retry=()=>{ENG='load';PEND=null;LIST=typeof WebAssembly==='object'?WASM:PLAINJS;go();loadEngine(0)};
+const retry=()=>{ENG='load';PEND=null;LIST=canWasm()?WASM:PLAINJS;go();loadEngine(0)};
 addEventListener('online',()=>{if(ENG==='fail')retry()});
 /* progress made in another tab shows up here too */
 addEventListener('storage',e=>{const m={'sqlfg3-done':['done',done],'sqlfg3-pdone':['pdone',pdone],'sqlfg3-days':['days',days]}[e.key];if(!m)return;keep(m[0],m[1]);$('#side').innerHTML=sideHTML();if(view==='home')go()});
