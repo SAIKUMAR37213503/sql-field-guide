@@ -30,4 +30,4 @@ const EX=[
  ['Rows to JSON',"SELECT c.name,\n  (SELECT t.id, t.status FROM tickets t\n   WHERE t.customer_id = c.id FOR JSON PATH) AS tickets\nFROM customers c\nWHERE c.id <= 2\nFOR JSON PATH;"],
  ['JSON to rows',"DECLARE @j NVARCHAR(MAX) = N'[{\"id\":1,\"tag\":\"vip\"},{\"id\":2,\"tag\":\"new\"}]';\n\nSELECT c.name, j.tag\nFROM OPENJSON(@j) WITH (id INT, tag VARCHAR(20)) AS j\nJOIN customers c ON c.id = j.id;"],
  ['Index: compare the plans',"-- run this first and open the Plan tab\nSELECT id, status FROM tickets WHERE status = 'open';\n\n-- then run these lines and look again\n-- CREATE INDEX ix_status ON tickets (status);\n-- GO\n-- SELECT id, status FROM tickets WHERE status = 'open';"],
- ['What is in this database?',"SELECT name, type_desc FROM sys.objects;\n\nSELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE\nFROM INFORMATION_SCHEMA.COLUMNS;"]]]];
+ ['What is in this database?',"SELECT name, type_desc FROM sys.tables;\n\nSELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE\nFROM INFORMATION_SCHEMA.COLUMNS;"]]]];

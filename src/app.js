@@ -45,10 +45,16 @@ const strip=q=>q.replace(/'(?:[^']|'')*'/g,"''").replace(/--[^\n]*/g,'').replace
 function tablesIn(q){const s=strip(q).replace(/\bAS\s+\w+/gi,'');return ALLT.filter(t=>new RegExp('\\b'+t+'\\b','i').test(s))}
 /* tables and views a script touches, also through the procedures and functions it calls */
 function touched(db,q){const wr=/\b(insert|update|delete|merge|exec(ute)?)\b/i.test(strip(q||''))&&!/\bcreate\s+(or\s+alter\s+)?(proc|trigger|function|view)/i.test(q||'');const c=TSQL.catalog(db),out=[],seen=new Set();(function go(t){for(const x of strip(t).toLowerCase().match(/[#@]?[a-z_]\w*/g)||[]){if(seen.has(x)||x[0]==='@')continue;const o=c.get(x),m=c.objs.get(x);if(o){seen.add(x);out.push(o.n);if(wr)for(const g of c.objs.values())if(g.k==='TR'&&!g.off&&g.on.toLowerCase()===x)go(g.def)}else if(m){seen.add(x);go(m.def)}}})(q||'');return out}
+/* the statement a misspelled first word was meant to be */
+const nearWord=w=>{const L=['SELECT','INSERT','UPDATE','DELETE','CREATE','ALTER','DROP','WITH','MERGE','DECLARE','EXEC'];if(L.includes(w))return'';const d=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]};return L.find(k=>k.length>4&&d(w,k)<=2)||''};
 function tip(m){
  if(/works in SQL Server itself|isn’t supported here/.test(m))return'';
+ {const w=/^\s*([a-z]{3,9})\b/i.exec(strip(tip.q||'').replace(/^[\s;]+/,'')),k=w&&/Incorrect syntax|stored procedure/.test(m)&&nearWord(w[1].toUpperCase());if(k)return`Did you mean <code>${k}</code>? The first word is misspelled, so SQL Server took it for the name of a stored procedure.`}
  if(/must be the first statement/.test(m))return'Put <code>GO</code> on its own line before it. GO starts a new batch.';
  if(/Could not find stored procedure/.test(m))return'Create it first, and check the spelling. The word must be <code>EXEC</code> followed by the procedure’s name.';
+ if(/Cannot find the user/.test(m))return'Create it first: <code>CREATE ROLE name;</code> or <code>CREATE USER name WITHOUT LOGIN;</code>';
+ if(/RANGE window frame/.test(m))return'FORMAT returns a very long text type. Add <code>ROWS UNBOUNDED PRECEDING</code> after ORDER BY, inside OVER.';
+ if(/overflow/i.test(m))return'The number is too big for its type. For whole numbers above 2,147,483,647 use <code>BIGINT</code>: <code>CAST(x AS BIGINT)</code>.';
  if(/expects parameter/.test(m))return'Give a value for it: <code>EXEC name @parameter = value;</code>';
  if(/Must declare the scalar variable/.test(m))return'Declare it first: <code>DECLARE @name INT;</code> Variables end at <code>GO</code>.';
  if(/Must declare the table variable/.test(m))return'A table variable lives in one batch. Declare it after the last <code>GO</code>.';
@@ -68,7 +74,6 @@ function tip(m){
  if(/ORDER BY clause is invalid in views/.test(m))return'Sort in the outer query instead.';
  if(/near the keyword 'with'/.test(m))return'End the statement before WITH with a semicolon.';
  if(/\blimit\s+\d/i.test(tip.q)&&/Incorrect syntax/.test(m))return'SQL Server has no LIMIT. Use <code>SELECT TOP 5 …</code>, or <code>OFFSET 0 ROWS FETCH NEXT 5 ROWS ONLY</code> after ORDER BY.';
- if(/near '\|'/.test(m))return'SQL Server joins text with <code>+</code> or <code>CONCAT()</code>, not <code>||</code>.';
  if(/not a recognized built-in function/.test(m))return'Check the spelling of the function. SQL Server uses LEN, SUBSTRING, GETDATE, DATEDIFF, DATEADD and FORMAT.';
  if(/Unclosed quotation mark/.test(m))return'A text value is missing its closing single quote.';
  if(/conflicted with|Violation of|Cannot insert the value NULL|Cannot truncate/.test(m))return'The table’s rules rejected this change: the constraint did its job.';
@@ -430,8 +435,9 @@ function renderOut(){const r=PR,o=$('#pout'),tb=$('#ptabs');if(!o)return;reach()
 /* the first groups are drawn at once, the others right after, below the edge of the screen */
 let SHEET=[];
 function sheetRest(all){const e=$('#vnone');if(!e){SHEET=[];return}while(SHEET.length){e.insertAdjacentHTML('beforebegin',SHEET.shift());if(all!==true)break}if(SHEET.length)requestAnimationFrame(()=>setTimeout(sheetRest,0));else setTimeout(quiet,300,sheetWarm)}
-/* then one card at a time is laid out while nothing else happens, so that scrolling finds them ready */
-function sheetWarm(){const c=$('.page:not(.all) .vc:not([style])');if(!c)return;c.style.contentVisibility='visible';quiet(sheetWarm)}
+/* then one card at a time is laid out while nothing else happens, so that scrolling finds them ready. Until then a card's height is a guess,
+   and a page that jumps can move under the pointer: so Safari, which has no idle time to offer, and links to one topic get the real heights at once */
+function sheetWarm(){const c=$('.page.skip .vc:not([style])');if(!c)return;c.style.contentVisibility='visible';quiet(sheetWarm)}
 /* only when the browser really has nothing to do, so never in the middle of scrolling */
 function quiet(f){if(window.requestIdleCallback)requestIdleCallback(f)}
 function cheat(all){let k=0;SHEET=VG.map(([g,ids])=>`<section class="vg"><h2 class="hh">${esc(g)}</h2><nav class="toc" aria-label="${esc(g)}">${ids.map(id=>{const t=TOPICS.find(x=>x.id===id);return`<a href="#cheatsheet/${id}">${esc(t.t)}</a>`}).join('')}</nav>
@@ -488,7 +494,7 @@ function go(){
  document.querySelectorAll('[data-n]').forEach(a=>a.classList.toggle('on',a.dataset.n===view));
  {const x=les||L.find(l=>l.id===store.get('at',''))||L[0];$('[data-n=learn]').setAttribute('href',hashFor(x,les?si:0))}
  const g=$('#appg');g.querySelector('.page')?.remove();
- if(view!=='learn'){$('#stage').hidden=true;$('#panel').hidden=true;$('#panel').innerHTML='';$('#inner').innerHTML='';fitDone=false;const p=document.createElement('main');p.className='page'+(view==='playground'?' fixed':'')+(view==='cheatsheet'&&loc.a?' all':'')+(shownOnce?' in':'');shownOnce=true;pq=view==='practice'?loc.q:null;pday=loc.day||null;p.innerHTML=view==='home'?home():view==='playground'?playground():pday?today(pq,pday):view==='practice'?practice(pq):cheat(!!loc.a);g.appendChild(p);if(view==='cheatsheet')requestAnimationFrame(()=>setTimeout(sheetRest,0));sync($('#ta'));drawSide();if(view==='playground'){const ex=/^(\d+)-(\d+)$/.exec(loc.a||'');if(ex&&EX[+ex[1]]?.[1][+ex[2]]){$('#ta').value=EX[+ex[1]][1][+ex[2]][1];sync($('#ta'))}renderOut();if(SQL&&!PR&&/^\s*(select|with)\b/i.test($('#ta').value)&&!/\binto\b/i.test($('#ta').value))prun(true)}
+ if(view!=='learn'){$('#stage').hidden=true;$('#panel').hidden=true;$('#panel').innerHTML='';$('#inner').innerHTML='';fitDone=false;const p=document.createElement('main');p.className='page'+(view==='playground'?' fixed':'')+(view==='cheatsheet'&&!loc.a&&window.requestIdleCallback?' skip':'')+(shownOnce?' in':'');shownOnce=true;pq=view==='practice'?loc.q:null;pday=loc.day||null;p.innerHTML=view==='home'?home():view==='playground'?playground():pday?today(pq,pday):view==='practice'?practice(pq):cheat(!!loc.a);g.appendChild(p);if(view==='cheatsheet')requestAnimationFrame(()=>setTimeout(sheetRest,0));sync($('#ta'));drawSide();if(view==='playground'){const ex=/^(\d+)-(\d+)$/.exec(loc.a||'');if(ex&&EX[+ex[1]]?.[1][+ex[2]]){$('#ta').value=EX[+ex[1]][1][+ex[2]][1];sync($('#ta'))}renderOut();if(SQL&&!PR&&/^\s*(select|with)\b/i.test($('#ta').value)&&!/\binto\b/i.test($('#ta').value))prun(true)}
   if(view==='cheatsheet'){const el=loc.a&&document.getElementById('t-'+loc.a);if(el)el.scrollIntoView({block:'start'})}else{p.scrollTop=0;const on=p.querySelector('.pt.on');if(on&&!wide()){const r=on.parentElement;r.scrollLeft=on.offsetLeft-r.offsetLeft-12}}
   document.title=pday?'Question of the day · SQL Field Guide':({home:'Learn SQL Server visually, free',playground:'SQL playground',practice:'SQL practice questions',cheatsheet:'Visual T-SQL cheat sheet'})[view]+' · SQL Field Guide';return}
  $('#stage').hidden=false;$('#panel').hidden=false;shownOnce=true;

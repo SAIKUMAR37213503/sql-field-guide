@@ -57,7 +57,7 @@
 <span class="kw">GO</span>
 <span class="kw">UPDATE</span> v_billing
 <span class="kw">SET</span> team = <span class="st2">&#39;Technical&#39;</span>
-<span class="kw">WHERE</span> agent = <span class="st2">&#39;Bruno Costa&#39;</span>;</code></pre><div class="out"><h3>Result</h3><div class="rerr"><b>Msg 550, Level 16, State 1, Line 7</b><br>The attempted insert or update failed because the target view either specifies WITH CHECK OPTION or spans a view that specifies WITH CHECK OPTION and one or more rows resulting from the operation did not qualify under the CHECK OPTION constraint.</div></div></section>
+<span class="kw">WHERE</span> agent = <span class="st2">&#39;Bruno Costa&#39;</span>;</code></pre><div class="out"><h3>Result</h3><div class="rerr"><b>Msg 550, Level 16, State 1, Line 7</b><br>The attempted insert or update failed because the target view either specifies WITH CHECK OPTION or spans a view that specifies WITH CHECK OPTION and one or more rows resulting from the operation did not qualify under the CHECK OPTION constraint.</div><p class="rs">Messages</p><div class="msgs"><div class="p">The statement has been terminated.</div></div></div></section>
 <section class="st1"><h2><span>4</span>Some views are read-only</h2>
 <div class="txt"><p>What would “set the count to 9” even change? Views with <code>GROUP BY</code>, <code>DISTINCT</code> or aggregates can't be written to.</p><p class="note">An <b>indexed view</b> (a view with a unique clustered index) stores its rows and is kept up to date by SQL Server. It speeds up heavy totals and slows down writes.</p></div><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">VIEW</span> v_team_counts <span class="kw">AS</span>
 <span class="kw">SELECT</span> team, <span class="fn">COUNT</span>(*) <span class="kw">AS</span> agents
@@ -65,7 +65,7 @@
 <span class="kw">GROUP</span> <span class="kw">BY</span> team;
 <span class="kw">GO</span>
 <span class="kw">UPDATE</span> v_team_counts
-<span class="kw">SET</span> agents = <span class="nu">9</span>;</code></pre><div class="out"><h3>Result</h3><div class="rerr"><b>Msg 4403, Level 16, State 1, Line 6</b><br>Cannot update the view or function &#39;v_team_counts&#39; because it contains aggregates, or a DISTINCT or GROUP BY clause, or PIVOT or UNPIVOT operator.</div></div></section>
+<span class="kw">SET</span> agents = <span class="nu">9</span>;</code></pre><div class="out"><h3>Result</h3><div class="rerr"><b>Msg 4406, Level 16, State 1, Line 6</b><br>Update or insert of view or function &#39;v_team_counts&#39; failed because it contains a derived or constant field.</div></div></section>
 <section class="st1 yt"><h2><span>5</span>Your turn</h2><p class="task">Create a view named v_onboarding with the id, agent and open_tickets of Onboarding agents. Then, through the view, set open_tickets to 1 for Dev Malhotra.</p>
 <details class="rv"><summary>Hint</summary><p>Create the view, <code>GO</code> on its own line, then <code>UPDATE v_onboarding SET …</code></p></details><details class="rv"><summary>One solution</summary><pre class="sqlc"><code><span class="kw">CREATE</span> <span class="kw">VIEW</span> v_onboarding <span class="kw">AS</span> <span class="kw">SELECT</span> id, agent, open_tickets <span class="kw">FROM</span> agents <span class="kw">WHERE</span> team = <span class="st2">&#39;Onboarding&#39;</span>;
 <span class="kw">GO</span>
